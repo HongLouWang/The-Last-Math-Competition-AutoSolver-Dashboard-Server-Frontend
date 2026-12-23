@@ -1,0 +1,50 @@
+# Apache dedicated-port virtual host for TLMC AutoResolver Dashboard (Frontend + Backend)
+#
+# Unified Topology (both containers deployed independently via Docker on host):
+#   Host Apache :8089
+#     +- /static/          -> /var/www/tlmc-dashboard-static/ (Django collectstatic assets)
+#     +- /api/             -> http://127.0.0.1:8011/api/ (Django ASGI backend container)
+#     +- /admin/           -> http://127.0.0.1:8011/admin/ (Django Admin)
+#     +- /healthz          -> http://127.0.0.1:8011/healthz (Django health probe)
+#     +- /                 -> http://127.0.0.1:8012/ (React + Nginx frontend container)
+#
+# Frontend-only standalone Apache note:
+#   If running the frontend container without the backend, remove the /static/, /api/,
+#   /admin/, and /healthz ProxyPass directives and keep only ProxyPass / http://127.0.0.1:8012/.
+#
+# Install on host:
+#   cp deploy/apache/tlmc-dashboard.conf.example /etc/apache2/sites-available/tlmc-dashboard.conf
+#   a2enmod proxy proxy_http alias
+#   a2ensite tlmc-dashboard
+#   apache2ctl configtest && systemctl reload apache2
+#   ufw allow 8089/tcp comment 'TLMC AutoResolver Dashboard HTTP'
+
+Listen 8089
+
+<VirtualHost *:8089>
+    ProxyPreserveHost On
+    ProxyTimeout 120
+
+    Alias /static/ /var/www/tlmc-dashboard-static/
+    <Directory /var/www/tlmc-dashboard-static>
+        Options -Indexes
+        Require all granted
+    </Directory>
+
+    ProxyPass        /static/ !
+    ProxyPass        /api/ http://127.0.0.1:8011/api/ timeout=120
+    ProxyPassReverse /api/ http://127.0.0.1:8011/api/
+
+    RedirectMatch 301 ^/admin$ /admin/
+    ProxyPass        /admin/ http://127.0.0.1:8011/admin/ timeout=120
+    ProxyPassReverse /admin/ http://127.0.0.1:8011/admin/
+
+    ProxyPass        /healthz http://127.0.0.1:8011/healthz timeout=30
+    ProxyPassReverse /healthz http://127.0.0.1:8011/healthz
+
+    ProxyPass        / http://127.0.0.1:8012/ timeout=60
+    ProxyPassReverse / http://127.0.0.1:8012/
+
+    ErrorLog  ${APACHE_LOG_DIR}/tlmc-dashboard_error.log
+    CustomLog ${APACHE_LOG_DIR}/tlmc-dashboard_access.log combined
+</VirtualHost>

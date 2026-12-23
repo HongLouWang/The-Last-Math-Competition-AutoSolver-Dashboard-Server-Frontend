@@ -1,0 +1,22 @@
+services:
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ${FRONTEND_IMAGE:-tlmc-dashboard-frontend:local}
+    restart: unless-stopped
+    init: true
+    pids_limit: 256
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-8012}:8012"
+    environment:
+      FRONTEND_HOST: 0.0.0.0
+      FRONTEND_PORT: "8012"
+      FRONTEND_API_BASE_URL: ${FRONTEND_API_BASE_URL:-}
+      FRONTEND_BACKEND_UPSTREAM: ${FRONTEND_BACKEND_UPSTREAM:-}
+    stop_grace_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "3"
