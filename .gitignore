@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+.DS_Store
+.vscode/
+.idea/
+*.log
+AGENTS.local.md
+compose.override.yaml
+docker-compose.override.yml
+deploy/apache/*.local.conf
