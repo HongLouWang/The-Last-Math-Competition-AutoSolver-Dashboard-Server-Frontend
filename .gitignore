@@ -12,3 +12,5 @@ AGENTS.local.md
 compose.override.yaml
 docker-compose.override.yml
 deploy/apache/*.local.conf
+
+*.tsbuildinfo
