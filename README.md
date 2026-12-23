@@ -45,3 +45,13 @@ Runtime environment variables (injected into `/config.js` and Nginx at container
    docker compose up -d --build
    ```
 3. Configure Apache on dedicated port `8089` using `deploy/apache/tlmc-dashboard.conf.example` so `/`, `/assets/*`, and `/config.js` route to `127.0.0.1:8012`, while `/api/`, `/healthz`, and `/static/` route to the Django backend (`127.0.0.1:8011` and `/var/www/tlmc-dashboard-static/`).
+
+## Access Key Gate & Cross-Origin API Configuration
+
+- On first visit, the frontend blocks all views behind an access-key unlock screen. After `POST /api/auth/login`
+  succeeds, the opaque session token is stored in `localStorage` (`tlmc.session`) and sent as
+  `Authorization: Bearer <token>` to `/api/v1/*`.
+- For cross-origin deployments, set `VITE_API_BASE` at build time (see `.env.example`) or inject
+  `window.__TLMC_CONFIG__ = { apiBaseUrl: "https://dashboard-api.example.com" }` in `/config.js`.
+- All PR tracking, rejection detection, reason summarization, and rework execution run inside AutoResolver; the
+  frontend only displays status and triggers allow-listed actions.
