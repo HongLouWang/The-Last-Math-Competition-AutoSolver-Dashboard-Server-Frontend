@@ -33,6 +33,7 @@ describe("App welcome page", () => {
     expect(screen.getByText("Layered Verification")).toBeInTheDocument();
     expect(screen.getByText("Independent Container Topology")).toBeInTheDocument();
     expect(screen.getByText("READY")).toBeInTheDocument();
+    expect(screen.queryByText(/Django Admin/i)).not.toBeInTheDocument();
 
     await waitFor(() => {
       expect(screen.getByText("CONNECTED")).toBeInTheDocument();

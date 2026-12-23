@@ -44,4 +44,4 @@ Runtime environment variables (injected into `/config.js` and Nginx at container
    cd /opt/the-last-math-competition-autoresolver-dashboard-server-frontend
    docker compose up -d --build
    ```
-3. Configure Apache on dedicated port `8089` using `deploy/apache/tlmc-dashboard.conf.example` so `/`, `/assets/*`, and `/config.js` route to `127.0.0.1:8012`, while `/api/`, `/admin/`, `/healthz`, and `/static/` route to the Django backend (`127.0.0.1:8011` and `/var/www/tlmc-dashboard-static/`).
+3. Configure Apache on dedicated port `8089` using `deploy/apache/tlmc-dashboard.conf.example` so `/`, `/assets/*`, and `/config.js` route to `127.0.0.1:8012`, while `/api/`, `/healthz`, and `/static/` route to the Django backend (`127.0.0.1:8011` and `/var/www/tlmc-dashboard-static/`).

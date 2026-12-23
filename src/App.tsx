@@ -64,7 +64,6 @@ function formatBackendProbe(label: string, probe?: ProbeStatus): string {
 export default function App() {
   const apiBaseUrl = useMemo(() => resolveApiBaseUrl(), []);
   const healthUrl = `${apiBaseUrl}/healthz`;
-  const adminUrl = `${apiBaseUrl}/admin/`;
 
   const [backendState, setBackendState] = useState<BackendConnectionState>({ kind: "checking" });
   const [refreshTick, setRefreshTick] = useState(0);
@@ -138,9 +137,6 @@ export default function App() {
           </a>
           <a className="btn" href="/frontend-healthz">
             Frontend Health
-          </a>
-          <a className="btn" href={adminUrl}>
-            Django Admin
           </a>
         </div>
       </section>

@@ -4,13 +4,12 @@
 #   Host Apache :8089
 #     +- /static/          -> /var/www/tlmc-dashboard-static/ (Django collectstatic assets)
 #     +- /api/             -> http://127.0.0.1:8011/api/ (Django ASGI backend container)
-#     +- /admin/           -> http://127.0.0.1:8011/admin/ (Django Admin)
 #     +- /healthz          -> http://127.0.0.1:8011/healthz (Django health probe)
 #     +- /                 -> http://127.0.0.1:8012/ (React + Nginx frontend container)
 #
 # Frontend-only standalone Apache note:
 #   If running the frontend container without the backend, remove the /static/, /api/,
-#   /admin/, and /healthz ProxyPass directives and keep only ProxyPass / http://127.0.0.1:8012/.
+#   and /healthz ProxyPass directives and keep only ProxyPass / http://127.0.0.1:8012/.
 #
 # Install on host:
 #   cp deploy/apache/tlmc-dashboard.conf.example /etc/apache2/sites-available/tlmc-dashboard.conf
@@ -34,10 +33,6 @@ Listen 8089
     ProxyPass        /static/ !
     ProxyPass        /api/ http://127.0.0.1:8011/api/ timeout=120
     ProxyPassReverse /api/ http://127.0.0.1:8011/api/
-
-    RedirectMatch 301 ^/admin$ /admin/
-    ProxyPass        /admin/ http://127.0.0.1:8011/admin/ timeout=120
-    ProxyPassReverse /admin/ http://127.0.0.1:8011/admin/
 
     ProxyPass        /healthz http://127.0.0.1:8011/healthz timeout=30
     ProxyPassReverse /healthz http://127.0.0.1:8011/healthz
