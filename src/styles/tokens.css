@@ -1,0 +1,121 @@
+@import "tailwindcss";
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --font-sans: "Geist Variable", "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
+    "Noto Sans CJK SC", sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --bg-canvas: #09090b;
+  --bg-sidebar: #0c0c0f;
+  --bg-surface: #121215;
+  --bg-elevated: #18181b;
+  --bg-overlay: rgba(9, 9, 11, 0.72);
+  --border-subtle: #27272a;
+  --border-strong: #3f3f46;
+
+  --fg-primary: #fafafa;
+  --fg-secondary: #a1a1aa;
+  --fg-muted: #71717a;
+
+  --accent-primary: #10b981;
+  --accent-primary-fg: #022c22;
+  --accent-info: #0ea5e9;
+
+  --status-ok-bg: rgba(16, 185, 129, 0.14);
+  --status-ok-fg: #34d399;
+  --status-info-bg: rgba(14, 165, 233, 0.14);
+  --status-info-fg: #38bdf8;
+  --status-ready-bg: rgba(16, 185, 129, 0.22);
+  --status-ready-fg: #6ee7b7;
+  --status-warn-bg: rgba(245, 158, 11, 0.16);
+  --status-warn-fg: #fbbf24;
+  --status-err-bg: rgba(239, 68, 68, 0.16);
+  --status-err-fg: #f87171;
+  --status-muted-bg: #27272a;
+  --status-muted-fg: #a1a1aa;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg-canvas: #fafafa;
+  --bg-sidebar: #f4f4f5;
+  --bg-surface: #ffffff;
+  --bg-elevated: #f4f4f5;
+  --bg-overlay: rgba(9, 9, 11, 0.4);
+  --border-subtle: #e4e4e7;
+  --border-strong: #d4d4d8;
+
+  --fg-primary: #09090b;
+  --fg-secondary: #52525b;
+  --fg-muted: #71717a;
+
+  --accent-primary: #059669;
+  --accent-primary-fg: #ffffff;
+  --accent-info: #0284c7;
+
+  --status-ok-bg: #ecfdf5;
+  --status-ok-fg: #065f46;
+  --status-info-bg: #f0f9ff;
+  --status-info-fg: #075985;
+  --status-ready-bg: #d1fae5;
+  --status-ready-fg: #047857;
+  --status-warn-bg: #fffbeb;
+  --status-warn-fg: #92400e;
+  --status-err-bg: #fef2f2;
+  --status-err-fg: #991b1b;
+  --status-muted-bg: #e4e4e7;
+  --status-muted-fg: #52525b;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  background-color: var(--bg-canvas);
+  color: var(--fg-primary);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+code,
+pre,
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.bg-console-grid {
+  background-color: var(--bg-canvas);
+  background-image: radial-gradient(var(--border-subtle) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.conjecture-prose {
+  font-size: 0.875rem;
+  line-height: 1.65;
+  color: var(--fg-primary);
+}
+.conjecture-prose p {
+  margin: 0 0 0.85rem;
+}
+.conjecture-prose pre {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 0.75rem 0.9rem;
+  overflow-x: auto;
+  font-size: 0.8125rem;
+}
+.conjecture-prose .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.5rem 0;
+}
