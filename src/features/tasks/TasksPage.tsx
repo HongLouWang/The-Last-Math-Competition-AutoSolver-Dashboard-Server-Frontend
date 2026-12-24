@@ -1,7 +1,7 @@
-import { RefreshCw } from "lucide-react";
+import { RefreshCw, Search, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useResource } from "../../api/useResource";
-import { useHashRoute } from "../../app/router";
+import { useDebouncedValue, useHashRoute } from "../../app/router";
 import { Pager } from "../../components/Pager";
 import { ResponsiveTable, TableColumn } from "../../components/domain/ResponsiveTable";
 import { StatusBadge } from "../../components/domain/StatusBadge";
@@ -66,14 +66,30 @@ export function TasksPage() {
   const { searchParams, setQueryParams } = useHashRoute();
 
   const stateFilter = searchParams.get("state") || "";
+  const urlProblemId = searchParams.get("problem_id") || "";
   const rawOffset = Number(searchParams.get("offset") || "0");
   const offset = Number.isFinite(rawOffset) && rawOffset > 0 ? Math.floor(rawOffset) : 0;
+
+  const [problemIdInput, setProblemIdInput] = useState(urlProblemId);
+  const debouncedProblemId = useDebouncedValue(problemIdInput, 300);
+
+  useEffect(() => {
+    setProblemIdInput(urlProblemId);
+  }, [urlProblemId]);
+
+  useEffect(() => {
+    const trimmed = debouncedProblemId.trim();
+    if (trimmed !== urlProblemId) {
+      setQueryParams({ problem_id: trimmed || null, offset: null }, true);
+    }
+  }, [debouncedProblemId, urlProblemId, setQueryParams]);
 
   const path = useMemo(() => {
     const p = new URLSearchParams({ limit: String(LIMIT), offset: String(offset) });
     if (stateFilter) p.set("state", stateFilter);
+    if (urlProblemId) p.set("problem_id", urlProblemId);
     return `tasks?${p.toString()}`;
-  }, [stateFilter, offset]);
+  }, [stateFilter, urlProblemId, offset]);
 
   const { data, error, initialLoading, isRefreshing, reload } = useResource<Paged<TaskListItem>>(path, {
     pollMs: 15_000,
@@ -245,19 +261,46 @@ export function TasksPage() {
           })}
         </div>
 
-        <select
-          aria-label={t("tasks.filterState")}
-          value={stateFilter}
-          onChange={(e) => setStateFilter(e.target.value)}
-          className="h-8 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-[13px] leading-[18px] font-mono-tabular text-[var(--fg-primary)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent-info)]"
-        >
-          <option value="">{t("common.all")}</option>
-          {ALL_STATES.map((st) => (
-            <option key={st} value={st}>
-              {st}
-            </option>
-          ))}
-        </select>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative w-44">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--fg-muted)]" />
+            <input
+              type="search"
+              aria-label={t("tasks.filterProblemId")}
+              placeholder={t("tasks.filterProblemId")}
+              value={problemIdInput}
+              onChange={(e) => setProblemIdInput(e.target.value)}
+              className="h-8 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] pl-8 pr-7 font-mono-tabular text-[13px] leading-[18px] text-[var(--fg-primary)] placeholder:text-[var(--fg-muted)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent-info)]"
+            />
+            {problemIdInput ? (
+              <button
+                type="button"
+                aria-label={t("common.clear")}
+                onClick={() => {
+                  setProblemIdInput("");
+                  setQueryParams({ problem_id: null, offset: null }, true);
+                }}
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-[var(--fg-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--fg-primary)] cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            ) : null}
+          </div>
+
+          <select
+            aria-label={t("tasks.filterState")}
+            value={stateFilter}
+            onChange={(e) => setStateFilter(e.target.value)}
+            className="h-8 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-[13px] leading-[18px] font-mono-tabular text-[var(--fg-primary)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent-info)]"
+          >
+            <option value="">{t("common.all")}</option>
+            {ALL_STATES.map((st) => (
+              <option key={st} value={st}>
+                {st}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
 
       {error && !displayData ? (

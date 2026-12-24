@@ -58,6 +58,7 @@ export function ProblemsPage() {
   const localStatus = searchParams.get("local_status") || "";
   const upstreamStatus = searchParams.get("upstream_status") || "";
   const minTriage = searchParams.get("min_triage") || "";
+  const maxTriage = searchParams.get("max_triage") || "";
   const urlQ = searchParams.get("q") || "";
   const rawOffset = Number(searchParams.get("offset") || "0");
   const offset = Number.isFinite(rawOffset) && rawOffset > 0 ? Math.floor(rawOffset) : 0;
@@ -85,9 +86,10 @@ export function ProblemsPage() {
     if (localStatus) params.set("local_status", localStatus);
     if (upstreamStatus) params.set("upstream_status", upstreamStatus);
     if (minTriage) params.set("min_triage", minTriage);
+    if (maxTriage) params.set("max_triage", maxTriage);
     if (urlQ) params.set("q", urlQ);
     return `problems?${params.toString()}`;
-  }, [localStatus, upstreamStatus, minTriage, urlQ, offset]);
+  }, [localStatus, upstreamStatus, minTriage, maxTriage, urlQ, offset]);
 
   const { data, error, initialLoading, isRefreshing, reload } = useResource<Paged<ProblemListItem>>(path);
   const [lastData, setLastData] = useState<Paged<ProblemListItem> | null>(null);
@@ -99,7 +101,7 @@ export function ProblemsPage() {
   const displayData = data ?? lastData;
   const showSkeleton = initialLoading && !displayData;
   const busyRefreshing = isRefreshing || (initialLoading && Boolean(displayData));
-  const hasActiveFilters = Boolean(localStatus || upstreamStatus || minTriage || urlQ || searchInput.trim());
+  const hasActiveFilters = Boolean(localStatus || upstreamStatus || minTriage || maxTriage || urlQ || searchInput.trim());
 
   function resetFilters() {
     setSearchInput("");
@@ -107,6 +109,7 @@ export function ProblemsPage() {
       local_status: null,
       upstream_status: null,
       min_triage: null,
+      max_triage: null,
       q: null,
       offset: null,
     });
@@ -319,6 +322,18 @@ export function ProblemsPage() {
           placeholder={t("problems.filterMinTriage")}
           value={minTriage}
           onChange={(e) => setQueryParams({ min_triage: e.target.value || null, offset: null })}
+          className="h-8 w-32 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 font-mono-tabular text-[13px] leading-[18px] text-[var(--fg-primary)] placeholder:text-[var(--fg-muted)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent-info)]"
+        />
+
+        <input
+          type="number"
+          step="0.05"
+          min="0"
+          max="1"
+          aria-label={t("problems.filterMaxTriage")}
+          placeholder={t("problems.filterMaxTriage")}
+          value={maxTriage}
+          onChange={(e) => setQueryParams({ max_triage: e.target.value || null, offset: null })}
           className="h-8 w-32 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 font-mono-tabular text-[13px] leading-[18px] text-[var(--fg-primary)] placeholder:text-[var(--fg-muted)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent-info)]"
         />
 
