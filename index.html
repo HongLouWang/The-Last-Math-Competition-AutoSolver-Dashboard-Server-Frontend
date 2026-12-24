@@ -1,9 +1,21 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>TLMC AutoResolver Dashboard</title>
+    <script>
+      (function () {
+        try {
+          var m = window.localStorage.getItem("tlmc.theme");
+          var light = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
+          var resolved = m === "light" ? "light" : m === "system" ? (light ? "light" : "dark") : "dark";
+          document.documentElement.setAttribute("data-theme", resolved);
+        } catch (_e) {
+          document.documentElement.setAttribute("data-theme", "dark");
+        }
+      })();
+    </script>
     <script src="/config.js"></script>
   </head>
   <body>
