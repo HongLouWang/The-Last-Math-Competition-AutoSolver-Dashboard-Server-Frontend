@@ -1,6 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { resetResourceCacheForTests } from "../api/useResource";
 import { setToken } from "../auth/token";
 import { ConfigPage } from "./Config";
 import { ProblemsPage } from "./Problems";
@@ -8,7 +9,9 @@ import { ReworkPage } from "./Rework";
 
 afterEach(() => {
   cleanup();
+  resetResourceCacheForTests();
   window.localStorage.clear();
+  window.location.hash = "";
   vi.restoreAllMocks();
 });
 
