@@ -66,4 +66,23 @@ describe("AuthGate", () => {
     await waitFor(() => expect(screen.getByLabelText("Access key")).toBeInTheDocument());
     expect(getToken()).toBeNull();
   });
+
+  it("toggles access key visibility between password and text", () => {
+    render(
+      <AuthGate>
+        <div>Secret Dashboard</div>
+      </AuthGate>
+    );
+
+    const input = screen.getByLabelText("Access key") as HTMLInputElement;
+    expect(input.type).toBe("password");
+
+    const toggleBtn = screen.getByRole("button", { name: "Show" });
+    fireEvent.click(toggleBtn);
+    expect(input.type).toBe("text");
+    expect(screen.getByRole("button", { name: "Hide" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Hide" }));
+    expect(input.type).toBe("password");
+  });
 });
