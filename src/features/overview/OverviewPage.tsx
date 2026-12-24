@@ -9,6 +9,7 @@ import type { QuotaPayload } from "../../types";
 import { ActiveTasksTable } from "./ActiveTasksTable";
 import { LifecycleFunnelBar } from "./LifecycleFunnelBar";
 import { QuotaPanel } from "./QuotaPanel";
+import { RecentActivityCard } from "./RecentActivityCard";
 
 export function OverviewPage() {
   const { t } = useI18n();
@@ -134,6 +135,9 @@ export function OverviewPage() {
         error={quota.error}
         onRetry={quota.reload}
       />
+
+      {/* Tier 4: Recent Activity */}
+      <RecentActivityCard />
     </div>
   );
 }

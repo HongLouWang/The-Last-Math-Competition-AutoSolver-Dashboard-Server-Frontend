@@ -1,6 +1,7 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import {
+  Activity,
   AlertTriangle,
   BookOpen,
   Cpu,
@@ -43,6 +44,7 @@ const MONITOR_NAV: NavItemDef[] = [
   { hash: "#/problems", pathname: "/problems", labelKey: "nav.problems", icon: BookOpen },
   { hash: "#/tasks", pathname: "/tasks", labelKey: "nav.tasks", icon: Cpu, badgeKey: "readyToSubmit" },
   { hash: "#/prs", pathname: "/prs", labelKey: "nav.prs", icon: GitPullRequest },
+  { hash: "#/activity", pathname: "/activity", labelKey: "nav.activity", icon: Activity },
 ];
 
 const CONTROL_NAV: NavItemDef[] = [
@@ -79,6 +81,7 @@ function getBreadcrumb(pathname: string, t: (k: MessageKey) => string): { sectio
   if (pathname === "/problems") return { section: t("nav.problems") };
   if (pathname === "/tasks") return { section: t("nav.tasks") };
   if (pathname === "/prs") return { section: t("nav.prs") };
+  if (pathname === "/activity") return { section: t("nav.activity") };
   if (pathname === "/rework") return { section: t("nav.rework") };
   if (pathname === "/config") return { section: t("nav.config") };
   return { section: t("nav.overview") };

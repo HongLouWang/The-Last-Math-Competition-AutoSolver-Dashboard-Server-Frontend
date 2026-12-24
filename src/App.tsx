@@ -5,6 +5,7 @@ import { ThemeProvider } from "./app/ThemeContext";
 import { AuthGate } from "./auth/AuthGate";
 import { ToastProvider } from "./components/ui/ToastProvider";
 import { I18nProvider } from "./i18n/I18nContext";
+import { ActivityPage } from "./pages/Activity";
 import { ConfigPage } from "./pages/Config";
 import { OverviewPage } from "./pages/Overview";
 import { ProblemDetailPage } from "./pages/ProblemDetail";
@@ -25,6 +26,7 @@ function DashboardRouter() {
   else if (pathname === "/problems") page = <ProblemsPage />;
   else if (pathname === "/tasks") page = <TasksPage />;
   else if (pathname === "/prs") page = <PullRequestsPage />;
+  else if (pathname === "/activity") page = <ActivityPage />;
   else if (pathname === "/config") page = <ConfigPage />;
   else if (pathname === "/rework") page = <ReworkPage />;
 
