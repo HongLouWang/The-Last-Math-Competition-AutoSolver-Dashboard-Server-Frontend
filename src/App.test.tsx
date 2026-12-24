@@ -1,11 +1,13 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { resetResourceCacheForTests } from "./api/useResource";
 import App from "./App";
 import { setToken } from "./auth/token";
 
 afterEach(() => {
   cleanup();
+  resetResourceCacheForTests();
   window.localStorage.clear();
   window.location.hash = "";
   vi.restoreAllMocks();
@@ -55,5 +57,128 @@ describe("App shell", () => {
     expect(screen.getByRole("link", { name: "Config" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Rework" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Log out" })).toBeInTheDocument();
+  });
+
+  it("Global Telemetry Bar displays DRY RUN badge, switches pause=drain directly, and guards pause=stop behind a confirmation dialog", async () => {
+    setToken("valid-tok");
+    let currentPause: "none" | "drain" | "stop" = "none";
+    const pauseCalls: Array<{ level: string }> = [];
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input);
+      const method = (init?.method || "GET").toUpperCase();
+      if (url.endsWith("/api/auth/me")) {
+        return new Response(JSON.stringify({ ok: true, session_id: 1, expires_at: "2027-01-01T00:00:00Z" }), {
+          status: 200,
+        });
+      }
+      if (url.endsWith("/api/v1/pause") && method === "POST") {
+        const body = JSON.parse(String(init?.body || "{}")) as { level: "none" | "drain" | "stop" };
+        pauseCalls.push(body);
+        currentPause = body.level;
+        return new Response(JSON.stringify({ ok: true, level: body.level }), { status: 200 });
+      }
+      if (url.endsWith("/api/v1/status")) {
+        return new Response(
+          JSON.stringify({
+            effective_pause: currentPause,
+            config_pause: "none",
+            redis_pause: currentPause,
+            dry_run: true,
+            problems: { available: 12 },
+            tasks: { PROVING: 1 },
+            running: [],
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.endsWith("/api/v1/quota")) {
+        return new Response(JSON.stringify({ mode: "single_account", roles: {} }), { status: 200 });
+      }
+      return new Response(
+        JSON.stringify({
+          status: "ok",
+          postgres: { configured: true, ok: true },
+          redis: { configured: true, ok: true },
+        }),
+        { status: 200 }
+      );
+    });
+
+    render(<App />);
+    await waitFor(() => expect(screen.getByText("DRY RUN")).toBeInTheDocument());
+
+    // Direct pause=drain does not open a confirmation dialog
+    const drainButtons = screen.getAllByRole("button", { name: "drain" });
+    fireEvent.click(drainButtons[0]);
+    await waitFor(() => expect(pauseCalls).toEqual([{ level: "drain" }]));
+
+    // pause=stop opens ConfirmDialog and does NOT POST until confirmed
+    const stopButtons = screen.getAllByRole("button", { name: "stop" });
+    fireEvent.click(stopButtons[0]);
+    await waitFor(() => expect(screen.getByText("Confirm Emergency Stop")).toBeInTheDocument());
+    expect(pauseCalls).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Confirm Stop" }));
+    await waitFor(() => expect(pauseCalls).toEqual([{ level: "drain" }, { level: "stop" }]));
+  });
+
+  it("retains rendered status snapshot and shows amber degraded banner when a subsequent status poll returns 504", async () => {
+    setToken("valid-tok");
+    let failStatus = false;
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith("/api/auth/me")) {
+        return new Response(JSON.stringify({ ok: true, session_id: 1, expires_at: "2027-01-01T00:00:00Z" }), {
+          status: 200,
+        });
+      }
+      if (url.endsWith("/api/v1/status")) {
+        if (!failStatus) {
+          return new Response(
+            JSON.stringify({
+              effective_pause: "none",
+              config_pause: "none",
+              redis_pause: "none",
+              dry_run: true,
+              problems: { available: 12 },
+              tasks: { PROVING: 1 },
+              running: [],
+            }),
+            { status: 200 }
+          );
+        }
+        return new Response(
+          JSON.stringify({ error: "timeout", detail: "control channel timeout" }),
+          { status: 504 }
+        );
+      }
+      if (url.endsWith("/api/v1/quota")) {
+        return new Response(JSON.stringify({ mode: "single_account", roles: {} }), { status: 200 });
+      }
+      return new Response(
+        JSON.stringify({
+          status: "ok",
+          postgres: { configured: true, ok: true },
+          redis: { configured: true, ok: true },
+        }),
+        { status: 200 }
+      );
+    });
+
+    render(<App />);
+    await waitFor(() => expect(screen.getByText("DRY RUN")).toBeInTheDocument());
+
+    failStatus = true;
+    const header = screen.getByRole("banner");
+    fireEvent.click(within(header).getByRole("button", { name: "Refresh" }));
+
+    await waitFor(() =>
+      expect(screen.getByText(/Control channel temporarily unreachable/i)).toBeInTheDocument()
+    );
+    // Snapshot data remains rendered
+    expect(screen.getByText("DRY RUN")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
   });
 });
