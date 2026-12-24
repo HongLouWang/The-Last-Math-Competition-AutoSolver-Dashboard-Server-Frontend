@@ -22,6 +22,10 @@ function formatDiffVal(val: unknown): string {
   if (val === null) return "null";
   if (typeof val === "boolean" || typeof val === "number") return String(val);
   if (typeof val === "string") return val === "" ? '""' : val;
+  if (Array.isArray(val)) {
+    if (val.length === 0) return "[]";
+    return `[${val.length}] ${JSON.stringify(val)}`;
+  }
   return JSON.stringify(val);
 }
 
@@ -34,7 +38,7 @@ export function UnsavedChangesBar({ changes, saving, onDiscard, onSave }: Unsave
   return (
     <div
       role="region"
-      aria-label="Unsaved changes"
+      aria-label={t("config.unsavedRegion")}
       className="sticky bottom-3 z-30 rounded-lg border border-[var(--status-warn-fg)]/45 bg-[var(--bg-surface)] shadow-xl"
     >
       {previewOpen ? (
@@ -46,11 +50,11 @@ export function UnsavedChangesBar({ changes, saving, onDiscard, onSave }: Unsave
                 className="flex flex-wrap items-center gap-1.5 text-[12px] font-mono-tabular"
               >
                 <span className="text-[var(--fg-secondary)]">{c.path}:</span>
-                <span className="rounded bg-[var(--status-err-bg)] px-1.5 py-0.5 text-[var(--status-err-fg)] line-through">
+                <span className="rounded bg-[var(--status-err-bg)] px-1.5 py-0.5 text-[var(--status-err-fg)] line-through max-w-md truncate" title={formatDiffVal(c.oldValue)}>
                   {formatDiffVal(c.oldValue)}
                 </span>
                 <span className="text-[var(--fg-muted)]">→</span>
-                <span className="rounded bg-[var(--status-ok-bg)] px-1.5 py-0.5 text-[var(--status-ok-fg)]">
+                <span className="rounded bg-[var(--status-ok-bg)] px-1.5 py-0.5 text-[var(--status-ok-fg)] max-w-md truncate" title={formatDiffVal(c.newValue)}>
                   {formatDiffVal(c.newValue)}
                 </span>
               </div>
@@ -72,7 +76,7 @@ export function UnsavedChangesBar({ changes, saving, onDiscard, onSave }: Unsave
             aria-expanded={previewOpen}
           >
             {previewOpen ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
-            Preview diff
+            {t("config.previewDiff")}
           </Button>
         </div>
 

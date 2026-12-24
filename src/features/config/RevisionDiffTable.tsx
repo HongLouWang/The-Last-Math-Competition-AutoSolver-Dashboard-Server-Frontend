@@ -5,12 +5,17 @@ export interface RevisionDiffTableProps {
   items: ConfigRevisionItem[];
 }
 
-function formatVal(val: unknown): string {
-  if (val === undefined) return "undefined";
-  if (val === null) return "null";
-  if (typeof val === "boolean" || typeof val === "number") return String(val);
-  if (typeof val === "string") return val === "" ? '""' : val;
-  return JSON.stringify(val);
+function formatVal(val: unknown): { text: string; full?: string } {
+  if (val === undefined) return { text: "undefined" };
+  if (val === null) return { text: "null" };
+  if (typeof val === "boolean" || typeof val === "number") return { text: String(val) };
+  if (typeof val === "string") return { text: val === "" ? '""' : val };
+  const raw = JSON.stringify(val);
+  if (raw.length > 80) {
+    const label = Array.isArray(val) ? `[${val.length}] ${raw.slice(0, 64)}…` : `${raw.slice(0, 72)}…`;
+    return { text: label, full: raw };
+  }
+  return { text: raw };
 }
 
 function formatTimestamp(iso: string | null | undefined): string {
@@ -77,18 +82,26 @@ export function RevisionDiffTable({ items }: RevisionDiffTableProps) {
                     <div className="flex flex-wrap gap-1.5">
                       {entries.map(([key, pair]) => {
                         const [oldVal, newVal] = Array.isArray(pair) ? pair : [undefined, pair];
+                        const oldFmt = formatVal(oldVal);
+                        const newFmt = formatVal(newVal);
                         return (
                           <span
                             key={key}
                             className="inline-flex flex-wrap items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-sidebar)]/60 px-2 py-0.5 text-[12px] font-mono-tabular"
                           >
                             <span className="text-[var(--fg-secondary)]">{key}:</span>
-                            <span className="rounded bg-[var(--status-err-bg)] px-1.5 py-0.25 text-[var(--status-err-fg)] line-through">
-                              {formatVal(oldVal)}
+                            <span
+                              className="rounded bg-[var(--status-err-bg)] px-1.5 py-0.25 text-[var(--status-err-fg)] line-through"
+                              title={oldFmt.full}
+                            >
+                              {oldFmt.text}
                             </span>
                             <span className="text-[var(--fg-muted)]">→</span>
-                            <span className="rounded bg-[var(--status-ok-bg)] px-1.5 py-0.25 text-[var(--status-ok-fg)]">
-                              {formatVal(newVal)}
+                            <span
+                              className="rounded bg-[var(--status-ok-bg)] px-1.5 py-0.25 text-[var(--status-ok-fg)]"
+                              title={newFmt.full}
+                            >
+                              {newFmt.text}
                             </span>
                           </span>
                         );

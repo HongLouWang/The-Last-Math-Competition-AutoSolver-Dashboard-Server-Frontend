@@ -378,7 +378,7 @@ export const enMessages = {
   "config.previewDiff": "Preview diff",
   "config.noChangesToSave": "No editable changes to save.",
   "config.noProtectedChanges": "No protected changes to save.",
-  "config.savedWithRev": "Saved configuration changes (revision #{rev}).",
+  "config.savedWithRev": "Saved (revision {rev})",
   "config.savedProtectedWithRev": "Saved protected configuration changes (revision #{rev}).",
   "config.schemaRulesSummary": "{editable} editable prefixes · {protected} protected prefixes",
   "config.lockedBadge": "Locked",
