@@ -296,3 +296,24 @@ export interface ReworkSettingsPayload {
   };
   rejections: Record<string, number>;
 }
+
+export interface EventItem {
+  id: number;
+  task_id: string | null;
+  problem_id: string | null;
+  type: string;
+  payload: Record<string, unknown>;
+  ts: string | null;
+}
+
+export interface EventsListPayload {
+  items: EventItem[];
+  next_after_id: number;
+}
+
+export interface RoleFallbackSpec {
+  cli: "zcode" | "agy" | "codex";
+  model: string;
+  reasoning_level?: string | null;
+  effort?: string | null;
+}
