@@ -13,7 +13,8 @@ import { CopyButton } from "../../components/ui/CopyButton";
 import { Skeleton } from "../../components/ui/Skeleton";
 import { useToast } from "../../components/ui/ToastProvider";
 import { useI18n } from "../../i18n/I18nContext";
-import type { TaskDetailPayload } from "../../types";
+import type { SubmissionSummary, TaskDetailPayload, TaskSubmissionBadge } from "../../types";
+import { buildGithubProofLinks } from "../../utils/githubLinks";
 import { RoundPipelineInspector } from "./RoundPipelineInspector";
 
 function formatTimestamp(iso: string | null | undefined): string {
@@ -41,6 +42,28 @@ export function TaskDetailPage({ id }: { id: string }) {
   const { data, error, initialLoading, isRefreshing, reload } = useResource<TaskDetailPayload>(`tasks/${id}`, {
     pollMs: 15_000,
   });
+  const configRes = useResource<Record<string, unknown>>(data?.submission ? "config" : null);
+
+  const proofLinks = useMemo(() => {
+    if (!data?.submission) return null;
+    const cfg = configRes.data;
+    const forkRepo = typeof cfg?.fork_repo === "string" ? cfg.fork_repo : null;
+    const upstreamRepo = typeof cfg?.upstream_repo === "string" ? cfg.upstream_repo : null;
+    const sub = data.submission as TaskSubmissionBadge &
+      Partial<Pick<SubmissionSummary, "pr_url" | "branch">> & {
+        commit_sha?: string | null;
+        submission_dir?: string | null;
+      };
+    return buildGithubProofLinks({
+      forkRepo,
+      upstreamRepo,
+      prUrl: sub.pr_url,
+      branch: sub.branch,
+      commitSha: sub.commit_sha ?? null,
+      submissionDir: sub.submission_dir ?? null,
+      problemId: data.problem_id,
+    });
+  }, [data, configRes.data]);
 
   const [approveOpen, setApproveOpen] = useState(false);
   const [approving, setApproving] = useState(false);
@@ -271,7 +294,7 @@ export function TaskDetailPage({ id }: { id: string }) {
                 ) : null}
 
                 {data.submission ? (
-                  <div className="inline-flex items-center gap-1.5">
+                  <div className="inline-flex flex-wrap items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => setInspectSubmissionId(data.submission!.id)}
@@ -295,6 +318,48 @@ export function TaskDetailPage({ id }: { id: string }) {
                       >
                         <ExternalLink className="h-3.5 w-3.5" />
                       </a>
+                    ) : null}
+                    {proofLinks ? (
+                      <>
+                        <a
+                          href={proofLinks.mainLeanUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] font-mono-tabular text-[var(--accent-info)] hover:bg-[var(--bg-elevated)] no-underline"
+                        >
+                          <span>{t("prSheet.viewMainLean")}</span>
+                          <ExternalLink className="h-3 w-3 opacity-75" />
+                        </a>
+                        <a
+                          href={proofLinks.reportTexUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] font-mono-tabular text-[var(--accent-info)] hover:bg-[var(--bg-elevated)] no-underline"
+                        >
+                          <span>{t("prSheet.viewReportTex")}</span>
+                          <ExternalLink className="h-3 w-3 opacity-75" />
+                        </a>
+                        <a
+                          href={proofLinks.reportPdfUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] font-mono-tabular text-[var(--accent-info)] hover:bg-[var(--bg-elevated)] no-underline"
+                        >
+                          <span>{t("prSheet.viewReportPdf")}</span>
+                          <ExternalLink className="h-3 w-3 opacity-75" />
+                        </a>
+                        {proofLinks.commitUrl ? (
+                          <a
+                            href={proofLinks.commitUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] font-mono-tabular text-[var(--accent-info)] hover:bg-[var(--bg-elevated)] no-underline"
+                          >
+                            <span>{t("prSheet.viewCommit")}</span>
+                            <ExternalLink className="h-3 w-3 opacity-75" />
+                          </a>
+                        ) : null}
+                      </>
                     ) : null}
                   </div>
                 ) : null}

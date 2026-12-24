@@ -1,9 +1,10 @@
 import { AlertTriangle, CheckCircle2, ExternalLink, GitBranch, GitCommit, FolderOpen, RefreshCw } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ApiError, api } from "../../api/client";
 import { useResource } from "../../api/useResource";
 import { useI18n } from "../../i18n/I18nContext";
 import type { PrDetailPayload } from "../../types";
+import { buildGithubProofLinks } from "../../utils/githubLinks";
 import { Button } from "../ui/Button";
 import { CopyButton } from "../ui/CopyButton";
 import { Sheet } from "../ui/Sheet";
@@ -30,9 +31,31 @@ export function PrDetailSheet({ submissionId, onSelectSubmission, onClose, onMut
   const { t } = useI18n();
   const { pushToast } = useToast();
   const [unlocking, setUnlocking] = useState(false);
+  const [unlockLimit, setUnlockLimit] = useState("");
 
   const path = submissionId !== null ? `prs/${submissionId}` : null;
   const { data, error, initialLoading, reload } = useResource<PrDetailPayload>(path);
+  const configRes = useResource<Record<string, unknown>>(submissionId !== null ? "config" : null);
+
+  useEffect(() => {
+    setUnlockLimit("");
+  }, [submissionId]);
+
+  const proofLinks = useMemo(() => {
+    if (!data) return null;
+    const cfg = configRes.data;
+    const forkRepo = typeof cfg?.fork_repo === "string" ? cfg.fork_repo : null;
+    const upstreamRepo = typeof cfg?.upstream_repo === "string" ? cfg.upstream_repo : null;
+    return buildGithubProofLinks({
+      forkRepo,
+      upstreamRepo,
+      prUrl: data.pr_url,
+      branch: data.branch,
+      commitSha: data.commit_sha,
+      submissionDir: data.submission_dir,
+      problemId: data.problem_id,
+    });
+  }, [data, configRes.data]);
 
   const sortedHistory = useMemo(() => {
     if (!data?.history) return [];
@@ -43,11 +66,18 @@ export function PrDetailSheet({ submissionId, onSelectSubmission, onClose, onMut
     if (!data?.problem_id || unlocking) return;
     setUnlocking(true);
     try {
-      await api("POST", `problems/${data.problem_id}/rework/unlock`, {});
+      const trimmed = unlockLimit.trim();
+      const parsedLimit = trimmed !== "" ? Number(trimmed) : null;
+      const payload =
+        parsedLimit !== null && Number.isFinite(parsedLimit) && parsedLimit >= 1
+          ? { limit: Math.floor(parsedLimit) }
+          : {};
+      await api("POST", `problems/${data.problem_id}/rework/unlock`, payload);
       pushToast({
         title: t("toast.reworkUnlocked", { id: data.problem_id }),
         tone: "ok",
       });
+      setUnlockLimit("");
       reload();
       onMutated?.();
     } catch (err: unknown) {
@@ -198,6 +228,54 @@ export function PrDetailSheet({ submissionId, onSelectSubmission, onClose, onMut
                 </div>
               ) : null}
             </div>
+
+            {proofLinks ? (
+              <div className="mt-3 pt-3 border-t border-[var(--border-subtle)]">
+                <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.04em] text-[var(--fg-muted)]">
+                  {t("prSheet.proofFilesTitle")}
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <a
+                    href={proofLinks.mainLeanUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-[12px] font-mono-tabular text-[var(--accent-info)] hover:bg-[var(--bg-elevated)] hover:border-[var(--border-strong)] no-underline"
+                  >
+                    <span>{t("prSheet.viewMainLean")}</span>
+                    <ExternalLink className="h-3 w-3 opacity-75" />
+                  </a>
+                  <a
+                    href={proofLinks.reportTexUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-[12px] font-mono-tabular text-[var(--accent-info)] hover:bg-[var(--bg-elevated)] hover:border-[var(--border-strong)] no-underline"
+                  >
+                    <span>{t("prSheet.viewReportTex")}</span>
+                    <ExternalLink className="h-3 w-3 opacity-75" />
+                  </a>
+                  <a
+                    href={proofLinks.reportPdfUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-[12px] font-mono-tabular text-[var(--accent-info)] hover:bg-[var(--bg-elevated)] hover:border-[var(--border-strong)] no-underline"
+                  >
+                    <span>{t("prSheet.viewReportPdf")}</span>
+                    <ExternalLink className="h-3 w-3 opacity-75" />
+                  </a>
+                  {proofLinks.commitUrl ? (
+                    <a
+                      href={proofLinks.commitUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-[12px] font-mono-tabular text-[var(--accent-info)] hover:bg-[var(--bg-elevated)] hover:border-[var(--border-strong)] no-underline"
+                    >
+                      <span>{t("prSheet.viewCommit")}</span>
+                      <ExternalLink className="h-3 w-3 opacity-75" />
+                    </a>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
           </section>
 
           {/* Section 2: AI Rejection Diagnosis */}
@@ -251,7 +329,17 @@ export function PrDetailSheet({ submissionId, onSelectSubmission, onClose, onMut
               ) : null}
 
               {data.rejection.status === "exhausted" && data.problem_id ? (
-                <div className="mt-3 pt-3 border-t border-[var(--border-subtle)] flex items-center justify-end">
+                <div className="mt-3 pt-3 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-end gap-2">
+                  <input
+                    type="number"
+                    min="1"
+                    aria-label={t("prSheet.unlockLimitPlaceholder")}
+                    placeholder={t("prSheet.unlockLimitPlaceholder")}
+                    value={unlockLimit}
+                    disabled={unlocking}
+                    onChange={(e) => setUnlockLimit(e.target.value)}
+                    className="h-8 w-44 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-[12px] font-mono-tabular text-[var(--fg-primary)] placeholder:text-[var(--fg-muted)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent-info)]"
+                  />
                   <Button variant="primary" size="sm" disabled={unlocking} onClick={handleUnlockRework}>
                     {unlocking ? t("common.saving") : t("problemDetail.unlockRework")}
                   </Button>
