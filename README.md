@@ -55,3 +55,14 @@ Runtime environment variables (injected into `/config.js` and Nginx at container
   `window.__TLMC_CONFIG__ = { apiBaseUrl: "https://dashboard-api.example.com" }` in `/config.js`.
 - All PR tracking, rejection detection, reason summarization, and rework execution run inside AutoResolver; the
   frontend only displays status and triggers allow-listed actions.
+
+## Theme, Localization & Self-Hosted Assets
+
+- **Three-State Theme (`tlmc.theme`)**: Supports Dark Carbon (default), Light Academic Paper, and System
+  (`prefers-color-scheme`) modes via the sidebar/AuthGate theme switcher, persisted in `localStorage` under
+  `tlmc.theme` and initialized before first paint in `index.html`.
+- **Bilingual UI (`tlmc.locale`)**: Built-in English (`en`, default) and Simplified Chinese (`zh`) toggle persisted
+  in `localStorage` under `tlmc.locale`, preserving canonical technical enum names and dotted configuration paths.
+- **Zero-CDN Self-Hosted Assets**: UI sans (`Geist Variable`), monospace (`JetBrains Mono Variable`), and math
+  typesetting (`KaTeX`) fonts and stylesheets are bundled locally by Vite into `dist/assets/*.woff2` with zero
+  external CDN requests.
