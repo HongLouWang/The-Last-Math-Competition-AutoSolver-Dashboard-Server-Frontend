@@ -472,7 +472,7 @@ export interface CtxSearchPayload {
 export interface DaemonStatus {
   name: string;
   alive: boolean;
-  heartbeat_ts: string | null;
+  heartbeat_ts: number | string | null;
   age_seconds: number | null;
   pid: number | null;
   host: string | null;
@@ -537,7 +537,7 @@ export interface AuditLogItem {
   method: string;
   path: string;
   status: number;
-  detail: Record<string, unknown>;
+  detail: string | Record<string, unknown>;
 }
 
 export interface AuditLogsPayload {
