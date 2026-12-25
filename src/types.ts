@@ -317,3 +317,232 @@ export interface RoleFallbackSpec {
   reasoning_level?: string | null;
   effort?: string | null;
 }
+
+export interface AccountReading {
+  provider?: string;
+  window: string;
+  remaining: number | null;
+  reset_at: string | null;
+}
+
+export interface AccountSummary {
+  id: string;
+  name: string;
+  provider: string;
+  subject: string | null;
+  roles: string[];
+  priority: number;
+  status: string;
+  status_reason: string | null;
+  cooldown_until: string | null;
+  consecutive_rate_limits: number;
+  max_concurrent: number;
+  active_leases: number;
+  weekly_min?: number | null;
+  five_hour_min?: number | null;
+  daily_token_limit?: number | null;
+  weekly_token_limit?: number | null;
+  daily_request_limit?: number | null;
+  day_tokens?: number;
+  week_tokens?: number;
+  day_requests?: number;
+  token_expires_at: string | null;
+  last_refreshed_at?: string | null;
+  last_quota_at?: string | null;
+  last_used_at?: string | null;
+  created_at: string | null;
+  metadata?: Record<string, unknown> | null;
+  readings?: AccountReading[];
+}
+
+export interface QuotaSnapshotItem {
+  id: number;
+  provider: string;
+  window: string;
+  remaining_fraction: number;
+  reset_at: string | null;
+  taken_at: string | null;
+}
+
+export interface AccountDetailPayload {
+  account: AccountSummary;
+  snapshots: QuotaSnapshotItem[];
+  pinned_tasks: number;
+  recent_events: EventItem[];
+}
+
+export interface AccountsListPayload {
+  mode: "single_account" | "managed";
+  accounts: AccountSummary[];
+}
+
+export type ArtifactKind = "pdf" | "lean" | "latex" | "markdown" | "json" | "text";
+
+export interface ArtifactEntry {
+  path: string;
+  size_bytes: number;
+  kind: ArtifactKind;
+}
+
+export interface ArtifactListPayload {
+  task_id: string;
+  source: string;
+  available_sources: string[];
+  items: ArtifactEntry[];
+}
+
+export interface ArtifactTextPayload {
+  task_id: string;
+  source: string;
+  path: string;
+  size_bytes: number;
+  truncated: boolean;
+  content: string;
+}
+
+export interface UnprovableReportPayload {
+  problem_id: string;
+  path: string;
+  content: string;
+  truncated: boolean;
+}
+
+export interface AgentRunSummary {
+  id: number;
+  task_id: string | null;
+  problem_id: string | null;
+  round_n: number | null;
+  account_id: string | null;
+  account_name: string | null;
+  agent: string;
+  role: string;
+  session_id: string | null;
+  exit_code: number | null;
+  timed_out: boolean;
+  failure_kind: string | null;
+  failure_code: string | null;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  started_at: string | null;
+  ended_at: string | null;
+  archived: boolean;
+  step_count: number;
+}
+
+export interface AgentRunsPayload {
+  items: AgentRunSummary[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface AgentStepItem {
+  id: number;
+  step_idx: number;
+  kind: "thinking" | "text" | "tool_call" | "tool_result" | string;
+  content: string;
+  truncated: boolean;
+  ts: string | null;
+}
+
+export interface AgentStepsPayload {
+  run: AgentRunSummary;
+  items: AgentStepItem[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface CtxSearchHit {
+  run_id: number;
+  step_idx: number;
+  kind: string;
+  agent: string;
+  role: string;
+  problem_id: string | null;
+  task_id: string | null;
+  round_n: number | null;
+  snippet: string;
+}
+
+export interface CtxSearchPayload {
+  items: CtxSearchHit[];
+}
+
+export interface DaemonStatus {
+  name: string;
+  alive: boolean;
+  heartbeat_ts: string | null;
+  age_seconds: number | null;
+  pid: number | null;
+  host: string | null;
+  lock_held: boolean | null;
+  supervisor_state: string | null;
+}
+
+export interface RedisWatermarks {
+  lake_slots_used: number;
+  lake_slots_total: number;
+  archive_queue_len: number;
+  pr_rate_last_hour: number;
+  pr_rate_limit: number;
+  effective_concurrency: number;
+  max_parallel: number;
+  pause: string;
+}
+
+export interface SystemHealthPayload {
+  supervisor_available: boolean;
+  daemons: DaemonStatus[];
+  redis: RedisWatermarks;
+}
+
+export interface SyncRunItem {
+  id: number;
+  started_at: string | null;
+  finished_at: string | null;
+  upstream_sha: string | null;
+  new_problems: number;
+  newly_solved: number;
+  statement_changed: number;
+  foreign_pr_problems: number;
+  error: string | null;
+}
+
+export interface SyncRunsPayload {
+  items: SyncRunItem[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface AuthSessionItem {
+  id: number;
+  created_at: string;
+  last_seen_at: string;
+  expires_at: string;
+  ip: string;
+  revoked: boolean;
+  is_current: boolean;
+}
+
+export interface AuthSessionsPayload {
+  items: AuthSessionItem[];
+}
+
+export interface AuditLogItem {
+  id: number;
+  ts: string;
+  session_id: number | null;
+  method: string;
+  path: string;
+  status: number;
+  detail: Record<string, unknown>;
+}
+
+export interface AuditLogsPayload {
+  items: AuditLogItem[];
+  total: number;
+  limit: number;
+  offset: number;
+}
