@@ -7,6 +7,7 @@ export type ConfigFieldType =
   | "string"
   | "enum"
   | "nullable_enum"
+  | "profile_select"
   | "fallbacks"
   | "string_list";
 
@@ -47,6 +48,7 @@ export const DOMAIN_GROUPS: DomainGroupDef[] = [
     fields: [
       { path: "triage.enabled", labelKey: "config.fieldTriageEnabled", type: "boolean" },
       { path: "triage.batch_size", labelKey: "config.fieldTriageBatchSize", type: "number" },
+      { path: "triage.profile", labelKey: "config.fieldTriageProfile", type: "profile_select", nullable: true },
       { path: "triage.cli", labelKey: "config.fieldTriageCli", type: "enum", options: CLI_OPTIONS, advanced: true },
       { path: "triage.model", labelKey: "config.fieldTriageModel", type: "string", advanced: true },
       {
@@ -77,6 +79,8 @@ export const DOMAIN_GROUPS: DomainGroupDef[] = [
     id: "models_review",
     titleKey: "config.groupModelsReview",
     fields: [
+      { path: "prover.profile", labelKey: "config.fieldProverProfile", type: "profile_select", nullable: true },
+      { path: "reviewer.profile", labelKey: "config.fieldReviewerProfile", type: "profile_select", nullable: true },
       { path: "prover.model", labelKey: "config.fieldProverModel", type: "string" },
       { path: "reviewer.model", labelKey: "config.fieldReviewerModel", type: "string" },
       {

@@ -170,8 +170,11 @@ export interface TaskListItem {
   state: string;
   outcome: string | null;
   round: number;
+  prover_agent_profile?: string | null;
+  prover_coding_agent?: string | null;
   prover_provider: string | null;
   prover_model: string | null;
+  prover_thinking_effort?: string | null;
   submit_approved: boolean;
   rework_of_submission_id: number | null;
   pause_reason: string | null;
@@ -215,8 +218,11 @@ export interface TaskRoundItem {
   n: number;
   status: string;
   check_result: DeterministicCheckResult | Record<string, unknown> | null;
+  reviewer_agent_profile?: string | null;
+  reviewer_coding_agent?: string | null;
   reviewer_provider: string | null;
   reviewer_model: string | null;
+  reviewer_thinking_effort?: string | null;
   review_verdict: ReviewerVerdictPayload | Record<string, unknown> | null;
   started_at: string | null;
   finished_at: string | null;
@@ -311,19 +317,56 @@ export interface EventsListPayload {
   next_after_id: number;
 }
 
-export const AGENT_CLI_IDS = ["zcode", "agy", "codex", "opencode", "mcode", "claudecode"] as const;
+export const AGENT_CLI_IDS = ["zcode", "opencode", "mcode", "agy", "claudecode", "codex"] as const;
 export type AgentCliId = (typeof AGENT_CLI_IDS)[number];
+export type CodingAgentId = AgentCliId;
+
+export const PROPRIETARY_ACCOUNT_PROVIDERS = ["agy", "claude_sub", "codex_sub"] as const;
+export const OPEN_ACCOUNT_PROVIDERS = [
+  "zai",
+  "minimax",
+  "openai_compat",
+  "anthropic_compat",
+  "gemini_api",
+] as const;
 
 export const ACCOUNT_PROVIDERS = [
-  "zcode",
-  "agy",
-  "codex",
-  "opencode",
-  "mcode",
-  "claudecode",
+  ...PROPRIETARY_ACCOUNT_PROVIDERS,
+  ...OPEN_ACCOUNT_PROVIDERS,
   "github",
 ] as const;
 export type AccountProviderId = (typeof ACCOUNT_PROVIDERS)[number];
+export type AgentAccountProviderId = Exclude<AccountProviderId, "github">;
+
+export const PROPRIETARY_AGENT_PROVIDERS: Partial<Record<CodingAgentId, AgentAccountProviderId>> = {
+  agy: "agy",
+  claudecode: "claude_sub",
+  codex: "codex_sub",
+};
+
+export const NATIVE_THINKING_EFFORTS: Record<CodingAgentId, readonly string[]> = {
+  agy: ["none", "low", "medium", "high", "xhigh", "max"],
+  claudecode: ["low", "medium", "high", "xhigh", "max"],
+  codex: ["none", "minimal", "low", "medium", "high", "xhigh"],
+  zcode: ["none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra_high"],
+  mcode: ["off", "minimal", "low", "medium", "high", "xhigh", "max"],
+  opencode: ["none", "minimal", "low", "medium", "high", "xhigh", "max"],
+};
+
+const AGY_TIER_SUFFIX_RE = /-(?:none|low|medium|high|xhigh|max)$/i;
+
+export function agyModelHasTierSuffix(model: string): boolean {
+  return AGY_TIER_SUFFIX_RE.test(model.trim());
+}
+
+export interface AgentProfileSpec {
+  coding_agent: CodingAgentId;
+  account_provider: AgentAccountProviderId;
+  model: string;
+  thinking_effort: string | null;
+  disable_thinking_effort: boolean;
+  accounts: string[];
+}
 
 export interface RoleFallbackSpec {
   cli: AgentCliId;
@@ -331,6 +374,8 @@ export interface RoleFallbackSpec {
   reasoning_level?: string | null;
   effort?: string | null;
 }
+
+export type RoleFallbackEntry = string | RoleFallbackSpec;
 
 export interface AccountReading {
   provider?: string;
@@ -343,6 +388,7 @@ export interface AccountSummary {
   id: string;
   name: string;
   provider: string;
+  compatible_agents?: string[];
   subject: string | null;
   roles: string[];
   priority: number;

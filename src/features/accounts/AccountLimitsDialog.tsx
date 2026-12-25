@@ -61,7 +61,13 @@ export function AccountLimitsDialog({ account, open, onOpenChange, onSaved }: Ac
   const [dailyTokenLimit, setDailyTokenLimit] = useState("0");
   const [weeklyTokenLimit, setWeeklyTokenLimit] = useState("0");
   const [dailyRequestLimit, setDailyRequestLimit] = useState("0");
+  const [modelsCsv, setModelsCsv] = useState("");
   const [saving, setSaving] = useState(false);
+
+  const isOpenProvider = Boolean(
+    account &&
+      ["zai", "minimax", "openai_compat", "anthropic_compat", "gemini_api"].includes(account.provider)
+  );
 
   useEffect(() => {
     if (!open || !account) return;
@@ -73,6 +79,8 @@ export function AccountLimitsDialog({ account, open, onOpenChange, onSaved }: Ac
     setDailyTokenLimit(limitToString(account.daily_token_limit));
     setWeeklyTokenLimit(limitToString(account.weekly_token_limit));
     setDailyRequestLimit(limitToString(account.daily_request_limit));
+    const metaModels = account.metadata?.models;
+    setModelsCsv(Array.isArray(metaModels) ? metaModels.join(", ") : "");
   }, [open, account]);
 
   function toggleRole(role: string) {
@@ -86,7 +94,7 @@ export function AccountLimitsDialog({ account, open, onOpenChange, onSaved }: Ac
     const parsedPriority = parseOptionalInt(priority);
     const parsedMaxConcurrent = parseOptionalInt(maxConcurrent);
 
-    const payload = {
+    const payload: Record<string, unknown> = {
       roles,
       priority: parsedPriority !== null && parsedPriority >= 0 ? parsedPriority : account.priority,
       max_concurrent:
@@ -97,6 +105,12 @@ export function AccountLimitsDialog({ account, open, onOpenChange, onSaved }: Ac
       weekly_token_limit: parseOptionalCap(weeklyTokenLimit),
       daily_request_limit: parseOptionalCap(dailyRequestLimit),
     };
+    if (isOpenProvider) {
+      payload.models = modelsCsv
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+    }
 
     setSaving(true);
     try {
@@ -298,6 +312,21 @@ export function AccountLimitsDialog({ account, open, onOpenChange, onSaved }: Ac
                   {t("accounts.zeroUnlimitedHint")}
                 </span>
               </div>
+
+              {isOpenProvider ? (
+                <div className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)] sm:col-span-2">
+                  <label htmlFor="acct-limit-models">{t("accounts.fieldModels")}</label>
+                  <input
+                    id="acct-limit-models"
+                    type="text"
+                    disabled={saving}
+                    placeholder="deepseek-reasoner, GLM-5.4"
+                    value={modelsCsv}
+                    onChange={(e) => setModelsCsv(e.target.value)}
+                    className={inputClass}
+                  />
+                </div>
+              ) : null}
             </div>
 
             <div className="mt-2 flex items-center justify-end gap-2">

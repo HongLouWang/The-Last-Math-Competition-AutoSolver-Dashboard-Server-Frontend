@@ -111,8 +111,8 @@ describe("AccountsPage, AccountDetailSheet, AccountLimitsDialog, and QuotaSnapsh
     expect(screen.getAllByText(expectedExpiry).length).toBeGreaterThan(0);
     expect(screen.getAllByText(expectedCooldown).length).toBeGreaterThan(0);
 
-    fireEvent.change(screen.getByLabelText("Provider"), { target: { value: "zcode" } });
-    expect(window.location.hash).toContain("provider=zcode");
+    fireEvent.change(screen.getByLabelText("Provider"), { target: { value: "zai" } });
+    expect(window.location.hash).toContain("provider=zai");
 
     fireEvent.change(screen.getByLabelText("Role"), { target: { value: "prover" } });
     expect(window.location.hash).toContain("role=prover");
@@ -124,7 +124,7 @@ describe("AccountsPage, AccountDetailSheet, AccountLimitsDialog, and QuotaSnapsh
       expect(
         fetchSpy.mock.calls.some(([u]) => {
           const s = String(u);
-          return s.includes("provider=zcode") && s.includes("role=prover") && s.includes("status=active");
+          return s.includes("provider=zai") && s.includes("role=prover") && s.includes("status=active");
         })
       ).toBe(true)
     );
@@ -419,7 +419,17 @@ describe("AccountsPage, AccountDetailSheet, AccountLimitsDialog, and QuotaSnapsh
     await waitFor(() => expect(screen.getByText("Single-Account Mode")).toBeInTheDocument());
 
     const providerSelect = screen.getByLabelText("Provider");
-    for (const p of ["zcode", "agy", "codex", "opencode", "mcode", "claudecode", "github"]) {
+    for (const p of [
+      "agy",
+      "claude_sub",
+      "codex_sub",
+      "zai",
+      "minimax",
+      "openai_compat",
+      "anthropic_compat",
+      "gemini_api",
+      "github",
+    ]) {
       expect(within(providerSelect).getByRole("option", { name: p })).toBeInTheDocument();
     }
 

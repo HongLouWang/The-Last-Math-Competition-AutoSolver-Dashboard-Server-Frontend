@@ -185,7 +185,23 @@ export function AccountsPage() {
         key: "provider",
         header: t("accounts.colProvider"),
         className: "font-mono-tabular text-[12px] text-[var(--fg-secondary)] whitespace-nowrap",
-        render: (acct) => <span>{acct.provider}</span>,
+        render: (acct) => (
+          <div className="flex flex-col gap-0.5">
+            <span>{acct.provider}</span>
+            {acct.compatible_agents && acct.compatible_agents.length > 0 ? (
+              <div className="flex flex-wrap gap-1">
+                {acct.compatible_agents.map((cli) => (
+                  <span
+                    key={cli}
+                    className="rounded border border-[var(--border-subtle)] bg-[var(--bg-sidebar)] px-1 py-0 text-[10px] leading-4 text-[var(--fg-muted)]"
+                  >
+                    {cli}
+                  </span>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        ),
       },
       {
         key: "subject",

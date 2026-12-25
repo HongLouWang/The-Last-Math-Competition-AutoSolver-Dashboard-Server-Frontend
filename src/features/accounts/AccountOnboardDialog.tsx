@@ -25,7 +25,7 @@ export interface AccountOnboardDialogProps {
 }
 
 function defaultRolesFor(provider: AccountProviderId, hasFork: boolean): string[] {
-  if (provider === "zcode") return ["triage", "prover"];
+  if (provider === "zai") return ["triage", "prover"];
   if (provider === "agy") return ["reviewer"];
   if (provider === "github") return hasFork ? ["sync", "submit"] : ["sync"];
   return ["triage", "prover", "reviewer"];
@@ -35,19 +35,46 @@ function defaultConcurrencyFor(provider: AccountProviderId): number {
   return provider === "github" ? 8 : 2;
 }
 
-function defaultAuthModeFor(provider: AccountProviderId): AuthMode {
-  if (provider === "github" || provider === "claudecode" || provider === "opencode") {
-    return "direct";
-  }
-  return "headless";
-}
-
 function supportsHeadless(provider: AccountProviderId): boolean {
-  return provider !== "github";
+  return provider === "agy" || provider === "claude_sub" || provider === "codex_sub" || provider === "zai" || provider === "minimax";
 }
 
 function supportsDirect(provider: AccountProviderId): boolean {
-  return provider === "github" || provider === "codex" || provider === "claudecode" || provider === "mcode" || provider === "opencode";
+  return (
+    provider === "claude_sub" ||
+    provider === "zai" ||
+    provider === "minimax" ||
+    provider === "openai_compat" ||
+    provider === "anthropic_compat" ||
+    provider === "gemini_api" ||
+    provider === "github"
+  );
+}
+
+function defaultAuthModeFor(provider: AccountProviderId): AuthMode {
+  if (!supportsHeadless(provider)) return "direct";
+  return "headless";
+}
+
+function isOpenApiProvider(provider: AccountProviderId): boolean {
+  return (
+    provider === "zai" ||
+    provider === "minimax" ||
+    provider === "openai_compat" ||
+    provider === "anthropic_compat" ||
+    provider === "gemini_api"
+  );
+}
+
+function parseModelsCsv(raw: string): string[] {
+  return Array.from(
+    new Set(
+      raw
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
+    )
+  );
 }
 
 export function AccountOnboardDialog({
@@ -62,7 +89,7 @@ export function AccountOnboardDialog({
   const isReauth = Boolean(initialAccount);
 
   const [name, setName] = useState("");
-  const [provider, setProvider] = useState<AccountProviderId>("codex");
+  const [provider, setProvider] = useState<AccountProviderId>("codex_sub");
   const [authMode, setAuthMode] = useState<AuthMode>("headless");
   const [roles, setRoles] = useState<string[]>(["triage", "prover", "reviewer"]);
   const [priority, setPriority] = useState("100");
@@ -72,11 +99,12 @@ export function AccountOnboardDialog({
   const [apiKey, setApiKey] = useState("");
   const [oauthToken, setOAuthToken] = useState("");
   const [zaiApiKey, setZaiApiKey] = useState("");
-  const [apiKeyEnv, setApiKeyEnv] = useState("OPENCODE_API_KEY");
+  const [baseUrl, setBaseUrl] = useState("");
+  const [wireApi, setWireApi] = useState<"chat_completions" | "responses">("chat_completions");
+  const [modelsCsv, setModelsCsv] = useState("");
   const [githubId, setGithubId] = useState("");
   const [forkRepo, setForkRepo] = useState("");
   const [region, setRegion] = useState<"global" | "cn">("global");
-  const [target, setTarget] = useState("");
 
   // Interactive headless session state
   const [busy, setBusy] = useState(false);
@@ -97,14 +125,13 @@ export function AccountOnboardDialog({
     setApiKey("");
     setOAuthToken("");
     setZaiApiKey("");
-    setApiKeyEnv("OPENCODE_API_KEY");
+    setWireApi("chat_completions");
     setRegion("global");
-    setTarget("");
 
     if (initialAccount) {
       const prov = (ACCOUNT_PROVIDERS.includes(initialAccount.provider as AccountProviderId)
         ? initialAccount.provider
-        : "codex") as AccountProviderId;
+        : "codex_sub") as AccountProviderId;
       setName(initialAccount.name);
       setProvider(prov);
       setAuthMode(defaultAuthModeFor(prov));
@@ -114,8 +141,10 @@ export function AccountOnboardDialog({
       const meta = initialAccount.metadata ?? {};
       setGithubId(typeof meta.github_id === "string" ? meta.github_id : initialAccount.subject ?? "");
       setForkRepo(typeof meta.fork_repo === "string" ? meta.fork_repo : "");
+      setBaseUrl(typeof meta.base_url === "string" ? meta.base_url : "");
+      setModelsCsv(Array.isArray(meta.models) ? meta.models.join(", ") : "");
     } else {
-      const defaultProv: AccountProviderId = "codex";
+      const defaultProv: AccountProviderId = "codex_sub";
       setName("");
       setProvider(defaultProv);
       setAuthMode(defaultAuthModeFor(defaultProv));
@@ -124,6 +153,8 @@ export function AccountOnboardDialog({
       setMaxConcurrent(String(defaultConcurrencyFor(defaultProv)));
       setGithubId("");
       setForkRepo("");
+      setBaseUrl("");
+      setModelsCsv("");
     }
   }, [open, initialAccount]);
 
@@ -208,9 +239,22 @@ export function AccountOnboardDialog({
           max_concurrent: Number.isFinite(parsedMax) && parsedMax >= 1 ? parsedMax : defaultConcurrencyFor(provider),
           overwrite: isReauth,
         };
-        if (apiKey.trim()) body.api_key = apiKey.trim();
-        if (provider === "claudecode" && oauthToken.trim()) body.oauth_token = oauthToken.trim();
-        if (provider === "opencode" && apiKeyEnv.trim()) body.api_key_env = apiKeyEnv.trim();
+        if (provider === "claude_sub") {
+          if (oauthToken.trim()) body.oauth_token = oauthToken.trim();
+        } else {
+          if (apiKey.trim()) body.api_key = apiKey.trim();
+        }
+        if (provider === "zai" || provider === "minimax") {
+          body.region = region;
+        }
+        if (isOpenApiProvider(provider)) {
+          if (baseUrl.trim()) body.base_url = baseUrl.trim();
+          const parsedModels = parseModelsCsv(modelsCsv);
+          if (parsedModels.length > 0) body.models = parsedModels;
+        }
+        if (provider === "openai_compat") {
+          body.wire_api = wireApi;
+        }
         if (provider === "github") {
           if (githubId.trim()) body.github_id = githubId.trim();
           if (forkRepo.trim()) body.fork_repo = forkRepo.trim();
@@ -228,9 +272,11 @@ export function AccountOnboardDialog({
           max_concurrent: Number.isFinite(parsedMax) && parsedMax >= 1 ? parsedMax : defaultConcurrencyFor(provider),
           overwrite: true,
         };
-        if (provider === "zcode" && zaiApiKey.trim()) body.zai_api_key = zaiApiKey.trim();
-        if (provider === "mcode") body.region = region;
-        if (provider === "opencode" && target.trim()) body.target = target.trim();
+        if (provider === "zai") {
+          if (zaiApiKey.trim()) body.zai_api_key = zaiApiKey.trim();
+          body.region = region;
+        }
+        if (provider === "minimax") body.region = region;
 
         const started = await api<AccountLoginSessionPayload>("POST", "accounts/login/start", body);
         setSession(started);
@@ -353,9 +399,7 @@ export function AccountOnboardDialog({
                       ].join(" ")}
                     >
                       <Terminal className="h-3.5 w-3.5" />
-                      <span>
-                        {provider === "codex" ? t("accounts.authModeDevice") : t("accounts.authModeHeadless")}
-                      </span>
+                      <span>{t("accounts.authModeHeadless")}</span>
                     </button>
                     <button
                       type="button"
@@ -370,38 +414,24 @@ export function AccountOnboardDialog({
                     >
                       <KeyRound className="h-3.5 w-3.5" />
                       <span>
-                        {provider === "claudecode" ? t("accounts.authModeTokenOrKey") : t("accounts.authModeApiKey")}
+                        {provider === "claude_sub"
+                          ? t("accounts.authModeClaudeSubToken")
+                          : t("accounts.authModeApiKey")}
                       </span>
                     </button>
                   </div>
                 </div>
               ) : null}
 
-              {/* Provider & mode specific fields */}
               {authMode === "direct" ? (
                 <div className="flex flex-col gap-3 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-sidebar)]/40 p-3">
-                  <label className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)]">
-                    <span>
-                      {provider === "github" ? t("accounts.authModePat") : t("accounts.fieldApiKey")}
-                    </span>
-                    <input
-                      type="password"
-                      autoComplete="off"
-                      required={provider !== "claudecode"}
-                      disabled={busy}
-                      placeholder={t("accounts.fieldApiKeyPlaceholder")}
-                      value={apiKey}
-                      onChange={(e) => setApiKey(e.target.value)}
-                      className={inputClass}
-                    />
-                  </label>
-
-                  {provider === "claudecode" ? (
+                  {provider === "claude_sub" ? (
                     <label className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)]">
-                      <span>{t("accounts.fieldOAuthToken")}</span>
+                      <span>{t("accounts.fieldClaudeSubToken")}</span>
                       <input
                         type="password"
                         autoComplete="off"
+                        required
                         disabled={busy}
                         placeholder={t("accounts.fieldApiKeyPlaceholder")}
                         value={oauthToken}
@@ -409,19 +439,86 @@ export function AccountOnboardDialog({
                         className={inputClass}
                       />
                     </label>
-                  ) : null}
-
-                  {provider === "opencode" ? (
+                  ) : (
                     <label className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)]">
-                      <span>{t("accounts.fieldApiKeyEnv")}</span>
+                      <span>
+                        {provider === "github" ? t("accounts.authModePat") : t("accounts.fieldApiKey")}
+                      </span>
                       <input
-                        type="text"
+                        type="password"
+                        autoComplete="off"
+                        required
                         disabled={busy}
-                        value={apiKeyEnv}
-                        onChange={(e) => setApiKeyEnv(e.target.value)}
+                        placeholder={t("accounts.fieldApiKeyPlaceholder")}
+                        value={apiKey}
+                        onChange={(e) => setApiKey(e.target.value)}
                         className={inputClass}
                       />
                     </label>
+                  )}
+
+                  {provider === "zai" || provider === "minimax" ? (
+                    <label className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)]">
+                      <span>{t("accounts.fieldRegion")}</span>
+                      <select
+                        disabled={busy}
+                        value={region}
+                        onChange={(e) => setRegion(e.target.value as "global" | "cn")}
+                        className={inputClass}
+                      >
+                        <option value="global">global</option>
+                        <option value="cn">cn</option>
+                      </select>
+                    </label>
+                  ) : null}
+
+                  {isOpenApiProvider(provider) ? (
+                    <>
+                      <label className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)]">
+                        <span>{t("accounts.fieldBaseUrl")}</span>
+                        <input
+                          type="text"
+                          disabled={busy}
+                          placeholder={
+                            provider === "openai_compat"
+                              ? "https://api.deepseek.com/v1"
+                              : provider === "anthropic_compat"
+                                ? "https://api.anthropic.com"
+                                : "https://..."
+                          }
+                          value={baseUrl}
+                          onChange={(e) => setBaseUrl(e.target.value)}
+                          className={inputClass}
+                        />
+                      </label>
+
+                      {provider === "openai_compat" ? (
+                        <label className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)]">
+                          <span>{t("accounts.fieldWireApi")}</span>
+                          <select
+                            disabled={busy}
+                            value={wireApi}
+                            onChange={(e) => setWireApi(e.target.value as "chat_completions" | "responses")}
+                            className={inputClass}
+                          >
+                            <option value="chat_completions">chat_completions</option>
+                            <option value="responses">responses</option>
+                          </select>
+                        </label>
+                      ) : null}
+
+                      <label className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)]">
+                        <span>{t("accounts.fieldModels")}</span>
+                        <input
+                          type="text"
+                          disabled={busy}
+                          placeholder="deepseek-reasoner, deepseek-chat"
+                          value={modelsCsv}
+                          onChange={(e) => setModelsCsv(e.target.value)}
+                          className={inputClass}
+                        />
+                      </label>
+                    </>
                   ) : null}
 
                   {provider === "github" ? (
@@ -453,7 +550,7 @@ export function AccountOnboardDialog({
                 </div>
               ) : (
                 <div className="flex flex-col gap-3 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-sidebar)]/40 p-3">
-                  {provider === "zcode" ? (
+                  {provider === "zai" ? (
                     <label className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)]">
                       <span>{t("accounts.fieldZaiApiKey")}</span>
                       <input
@@ -467,7 +564,7 @@ export function AccountOnboardDialog({
                       />
                     </label>
                   ) : null}
-                  {provider === "mcode" ? (
+                  {provider === "zai" || provider === "minimax" ? (
                     <label className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)]">
                       <span>{t("accounts.fieldRegion")}</span>
                       <select
@@ -481,22 +578,9 @@ export function AccountOnboardDialog({
                       </select>
                     </label>
                   ) : null}
-                  {provider === "opencode" ? (
-                    <label className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)]">
-                      <span>{t("accounts.fieldTarget")}</span>
-                      <input
-                        type="text"
-                        disabled={busy}
-                        placeholder="openai / anthropic"
-                        value={target}
-                        onChange={(e) => setTarget(e.target.value)}
-                        className={inputClass}
-                      />
-                    </label>
-                  ) : null}
-                  {provider !== "zcode" && provider !== "mcode" && provider !== "opencode" ? (
+                  {provider !== "zai" && provider !== "minimax" ? (
                     <p className="m-0 text-[12px] text-[var(--fg-secondary)]">
-                      {provider === "codex" ? t("accounts.authModeDevice") : t("accounts.authModeHeadless")}
+                      {provider === "codex_sub" ? t("accounts.authModeDevice") : t("accounts.authModeHeadless")}
                     </p>
                   ) : null}
                 </div>

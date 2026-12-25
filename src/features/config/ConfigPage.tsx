@@ -8,7 +8,8 @@ import { Skeleton } from "../../components/ui/Skeleton";
 import { Switch } from "../../components/ui/Switch";
 import { useToast } from "../../components/ui/ToastProvider";
 import { useI18n } from "../../i18n/I18nContext";
-import type { ConfigRevisionItem, ConfigSchemaPayload, RoleFallbackSpec } from "../../types";
+import type { AgentProfileSpec, ConfigRevisionItem, ConfigSchemaPayload, RoleFallbackSpec } from "../../types";
+import { AgentProfilesEditor } from "./AgentProfilesEditor";
 import { DOMAIN_GROUPS, EDITABLE_FIELDS, FieldDef, PROTECTED_FIELDS } from "./configFields";
 import { FallbackChainEditor } from "./FallbackChainEditor";
 import { RevisionDiffTable } from "./RevisionDiffTable";
@@ -75,13 +76,20 @@ export function ConfigPage() {
       for (const f of [...EDITABLE_FIELDS, ...PROTECTED_FIELDS]) {
         next[f.path] = getNested(cfg.data, f.path);
       }
+      next["agent_profiles"] = (cfg.data.agent_profiles as Record<string, AgentProfileSpec> | undefined) ?? {};
       setDraft(next);
     }
   }, [cfg.data]);
 
   const editablePatch = useMemo(() => {
     if (!cfg.data) return {} as Record<string, unknown>;
-    return computePatch(EDITABLE_FIELDS, cfg.data, draft);
+    const patch = computePatch(EDITABLE_FIELDS, cfg.data, draft);
+    const origProfiles = (cfg.data.agent_profiles as Record<string, AgentProfileSpec> | undefined) ?? {};
+    const curProfiles = (draft["agent_profiles"] as Record<string, AgentProfileSpec> | undefined) ?? {};
+    if (!isDeepEqual(origProfiles, curProfiles)) {
+      patch["agent_profiles"] = curProfiles;
+    }
+    return patch;
   }, [cfg.data, draft]);
 
   const protectedPatch = useMemo(() => {
@@ -210,6 +218,28 @@ export function ConfigPage() {
           disabled={disabled}
           onCheckedChange={(checked) => setDraft((d) => ({ ...d, [f.path]: checked }))}
         />
+      );
+    }
+    if (f.type === "profile_select") {
+      const profileNames = Object.keys((draft["agent_profiles"] as Record<string, AgentProfileSpec> | undefined) ?? {});
+      return (
+        <select
+          aria-label={label}
+          value={val === null || val === undefined ? "" : String(val)}
+          disabled={disabled}
+          onChange={(e) => {
+            const raw = e.target.value;
+            setDraft((d) => ({ ...d, [f.path]: raw === "" ? null : raw }));
+          }}
+          className="h-8 min-w-[180px] rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 text-[13px] font-mono-tabular text-[var(--fg-primary)] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent-info)]"
+        >
+          <option value="">{t("common.default")}</option>
+          {profileNames.map((name) => (
+            <option key={name} value={name}>
+              {name}
+            </option>
+          ))}
+        </select>
       );
     }
     if (f.type === "enum" || f.type === "nullable_enum") {
@@ -380,9 +410,23 @@ export function ConfigPage() {
         </div>
       ) : null}
 
-      {/* 5 Semantic Editable Domain Cards */}
+      {/* Agent Profiles Card + 5 Semantic Editable Domain Cards */}
       {cfg.data ? (
         <>
+          <Card>
+            <CardHeader
+              title={t("config.agentProfilesTitle")}
+              subtitle={t("config.agentProfilesDesc")}
+            />
+            <CardBody>
+              <AgentProfilesEditor
+                profiles={(draft["agent_profiles"] as Record<string, AgentProfileSpec> | undefined) ?? {}}
+                disabled={saving}
+                onChange={(nextProfiles) => setDraft((d) => ({ ...d, agent_profiles: nextProfiles }))}
+              />
+            </CardBody>
+          </Card>
+
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {DOMAIN_GROUPS.map((group) => {
               const commonFields = group.fields.filter((f) => !f.advanced);
