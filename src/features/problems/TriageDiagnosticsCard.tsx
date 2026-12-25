@@ -9,9 +9,10 @@ import type { TriageNotes } from "../../types";
 export interface TriageDiagnosticsCardProps {
   score: number | null;
   notes: TriageNotes | null;
+  onInspectRun?: (runId: number) => void;
 }
 
-export function TriageDiagnosticsCard({ score, notes }: TriageDiagnosticsCardProps) {
+export function TriageDiagnosticsCard({ score, notes, onInspectRun }: TriageDiagnosticsCardProps) {
   const { t } = useI18n();
   const [showRaw, setShowRaw] = useState(false);
 
@@ -137,7 +138,20 @@ export function TriageDiagnosticsCard({ score, notes }: TriageDiagnosticsCardPro
             {agentRunId !== null ? (
               <div className="flex items-center justify-between gap-2">
                 <dt className="text-[var(--fg-secondary)]">{t("problemDetail.triageRun")}</dt>
-                <dd className="m-0 font-mono-tabular text-[12px] text-[var(--fg-primary)]">#{agentRunId}</dd>
+                <dd className="m-0 font-mono-tabular text-[12px] text-[var(--fg-primary)]">
+                  {onInspectRun ? (
+                    <button
+                      type="button"
+                      title={t("problemDetail.inspectTriageRun")}
+                      onClick={() => onInspectRun(agentRunId)}
+                      className="font-mono-tabular text-[12px] text-[var(--accent-info)] hover:underline cursor-pointer bg-transparent border-0 p-0"
+                    >
+                      #{agentRunId}
+                    </button>
+                  ) : (
+                    `#${agentRunId}`
+                  )}
+                </dd>
               </div>
             ) : null}
           </dl>

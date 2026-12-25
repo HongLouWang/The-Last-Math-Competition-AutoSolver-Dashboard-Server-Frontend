@@ -1,4 +1,4 @@
-import { ArrowLeft, CheckCircle2, ChevronDown, ExternalLink, GitPullRequest, RefreshCw } from "lucide-react";
+import { ArrowLeft, CheckCircle2, ChevronDown, ExternalLink, GitPullRequest, Play, RefreshCw, UserCheck } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { ApiError, api } from "../../api/client";
 import { useResource } from "../../api/useResource";
@@ -11,10 +11,14 @@ import { Card, CardHeader } from "../../components/ui/Card";
 import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 import { CopyButton } from "../../components/ui/CopyButton";
 import { Skeleton } from "../../components/ui/Skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/Tabs";
 import { useToast } from "../../components/ui/ToastProvider";
 import { useI18n } from "../../i18n/I18nContext";
 import type { SubmissionSummary, TaskDetailPayload, TaskSubmissionBadge } from "../../types";
 import { buildGithubProofLinks } from "../../utils/githubLinks";
+import { AgentTracePane } from "./AgentTracePane";
+import { ArtifactExplorerPane } from "./ArtifactExplorerPane";
+import { RebindAccountDialog } from "./RebindAccountDialog";
 import { RoundPipelineInspector } from "./RoundPipelineInspector";
 
 function formatTimestamp(iso: string | null | undefined): string {
@@ -67,7 +71,19 @@ export function TaskDetailPage({ id }: { id: string }) {
 
   const [approveOpen, setApproveOpen] = useState(false);
   const [approving, setApproving] = useState(false);
+  const [resumeOpen, setResumeOpen] = useState(false);
+  const [resuming, setResuming] = useState(false);
+  const [rebindOpen, setRebindOpen] = useState(false);
   const [inspectSubmissionId, setInspectSubmissionId] = useState<number | null>(null);
+
+  const rawTab = searchParams.get("tab");
+  const activeTab =
+    rawTab === "artifacts" || rawTab === "trace" || rawTab === "events" ? rawTab : "pipeline";
+
+  const rawRunId = searchParams.get("run_id");
+  const urlRunId = rawRunId && /^\d+$/.test(rawRunId) ? Number(rawRunId) : null;
+  const rawStepIdx = searchParams.get("step_idx");
+  const urlStepIdx = rawStepIdx && /^\d+$/.test(rawStepIdx) ? Number(rawStepIdx) : null;
 
   // User-selected round state: preserved across 15s silent background polls!
   const urlRoundParam = searchParams.get("round");
@@ -123,6 +139,34 @@ export function TaskDetailPage({ id }: { id: string }) {
     }
   }
 
+  async function handleConfirmResume() {
+    if (resuming) return;
+    setResuming(true);
+    try {
+      await api("POST", `tasks/${id}/resume`, {});
+      pushToast({
+        title: t("toast.taskResumed", { id: id.slice(0, 8) }),
+        tone: "ok",
+      });
+      setResumeOpen(false);
+      reload();
+    } catch (err: unknown) {
+      const apiErr = err instanceof ApiError ? err : new ApiError(0, "error", String(err));
+      pushToast({
+        title: t("toast.actionFailed"),
+        description: apiErr.detail || apiErr.code,
+        tone: "err",
+      });
+    } finally {
+      setResuming(false);
+    }
+  }
+
+  const canResume = Boolean(
+    data && !data.alive && ["PAUSED_QUOTA", "PAUSED_MANUAL", "CRASHED"].includes(data.state)
+  );
+  const canRebind = Boolean(data && !data.alive && !data.finished_at);
+
   const dryRunFlag = telemetryStatus.data?.dry_run;
   const dryRunModeLabel =
     dryRunFlag === false ? t("telemetry.liveSubmit") : t("telemetry.dryRun");
@@ -152,10 +196,24 @@ export function TaskDetailPage({ id }: { id: string }) {
           </div>
         </div>
 
-        <Button variant="secondary" size="sm" onClick={reload} disabled={isRefreshing}>
-          <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin" : ""}`} />
-          {t("telemetry.refresh")}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {canResume ? (
+            <Button variant="primary" size="sm" onClick={() => setResumeOpen(true)}>
+              <Play className="h-3.5 w-3.5" />
+              {t("taskDetail.resumeTask")}
+            </Button>
+          ) : null}
+          {canRebind ? (
+            <Button variant="secondary" size="sm" onClick={() => setRebindOpen(true)}>
+              <UserCheck className="h-3.5 w-3.5" />
+              {t("taskDetail.rebindAccount")}
+            </Button>
+          ) : null}
+          <Button variant="secondary" size="sm" onClick={reload} disabled={isRefreshing}>
+            <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin" : ""}`} />
+            {t("telemetry.refresh")}
+          </Button>
+        </div>
       </div>
 
       {/* Prominent Emerald READY_TO_SUBMIT Approval Banner */}
@@ -380,63 +438,91 @@ export function TaskDetailPage({ id }: { id: string }) {
             ) : null}
           </Card>
 
-          {/* Interactive Round Pipeline Inspector */}
-          <RoundPipelineInspector
-            rounds={data.rounds}
-            selectedRoundN={effectiveRoundN}
-            onSelectRound={handleSelectRound}
-          />
+          {/* 4-Tab Workspace & Pipeline Inspector */}
+          <Tabs
+            value={activeTab}
+            onValueChange={(next) => setQueryParams({ tab: next === "pipeline" ? null : next }, true)}
+            className="flex flex-col gap-4"
+          >
+            <TabsList className="overflow-x-auto">
+              <TabsTrigger value="pipeline">{t("taskDetail.tabPipeline")}</TabsTrigger>
+              <TabsTrigger value="artifacts">{t("taskDetail.tabArtifacts")}</TabsTrigger>
+              <TabsTrigger value="trace">{t("taskDetail.tabTrace")}</TabsTrigger>
+              <TabsTrigger value="events">
+                {t("taskDetail.tabEvents")} ({data.events.length})
+              </TabsTrigger>
+            </TabsList>
 
-          {/* Structured Recent Task Events Timeline */}
-          <Card className="overflow-hidden">
-            <CardHeader
-              title={t("taskDetail.eventsTitle")}
-              subtitle={<span className="font-mono-tabular">{data.events.length}</span>}
-            />
-            {data.events.length === 0 ? (
-              <div className="p-4 text-[13px] text-[var(--fg-secondary)]">{t("taskDetail.eventsEmpty")}</div>
-            ) : (
-              <div className="divide-y divide-[var(--border-subtle)]">
-                {data.events.map((ev) => {
-                  const entries = ev.payload ? Object.entries(ev.payload) : [];
-                  const hasComplex = entries.length > 4 || entries.some(([, v]) => typeof v === "object" && v !== null);
-                  return (
-                    <div key={ev.id} className="px-4 py-2.5 flex flex-col gap-1.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono-tabular text-[11px] text-[var(--fg-muted)] whitespace-nowrap">
-                          {formatTimestamp(ev.ts)}
-                        </span>
-                        <span className="inline-flex items-center rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[11px] leading-4 font-semibold font-mono-tabular text-[var(--fg-primary)]">
-                          {ev.type}
-                        </span>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {entries.slice(0, 4).map(([k, v]) => (
-                            <span
-                              key={k}
-                              className="inline-flex items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-sidebar)] px-1.5 py-0.5 text-[11px] font-mono-tabular text-[var(--fg-secondary)]"
-                            >
-                              <span className="text-[var(--fg-muted)]">{k}=</span>
-                              <span className="text-[var(--fg-primary)]">{formatPayloadValue(v)}</span>
+            <TabsContent value="pipeline">
+              <RoundPipelineInspector
+                rounds={data.rounds}
+                selectedRoundN={effectiveRoundN}
+                onSelectRound={handleSelectRound}
+              />
+            </TabsContent>
+
+            <TabsContent value="artifacts">
+              <ArtifactExplorerPane taskId={id} />
+            </TabsContent>
+
+            <TabsContent value="trace">
+              <AgentTracePane taskId={id} initialRunId={urlRunId} highlightStepIdx={urlStepIdx} />
+            </TabsContent>
+
+            <TabsContent value="events">
+              {/* Structured Recent Task Events Timeline */}
+              <Card className="overflow-hidden">
+                <CardHeader
+                  title={t("taskDetail.eventsTitle")}
+                  subtitle={<span className="font-mono-tabular">{data.events.length}</span>}
+                />
+                {data.events.length === 0 ? (
+                  <div className="p-4 text-[13px] text-[var(--fg-secondary)]">{t("taskDetail.eventsEmpty")}</div>
+                ) : (
+                  <div className="divide-y divide-[var(--border-subtle)]">
+                    {data.events.map((ev) => {
+                      const entries = ev.payload ? Object.entries(ev.payload) : [];
+                      const hasComplex =
+                        entries.length > 4 || entries.some(([, v]) => typeof v === "object" && v !== null);
+                      return (
+                        <div key={ev.id} className="px-4 py-2.5 flex flex-col gap-1.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-mono-tabular text-[11px] text-[var(--fg-muted)] whitespace-nowrap">
+                              {formatTimestamp(ev.ts)}
                             </span>
-                          ))}
+                            <span className="inline-flex items-center rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[11px] leading-4 font-semibold font-mono-tabular text-[var(--fg-primary)]">
+                              {ev.type}
+                            </span>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {entries.slice(0, 4).map(([k, v]) => (
+                                <span
+                                  key={k}
+                                  className="inline-flex items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-sidebar)] px-1.5 py-0.5 text-[11px] font-mono-tabular text-[var(--fg-secondary)]"
+                                >
+                                  <span className="text-[var(--fg-muted)]">{k}=</span>
+                                  <span className="text-[var(--fg-primary)]">{formatPayloadValue(v)}</span>
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                          {hasComplex ? (
+                            <details className="text-[11px]">
+                              <summary className="cursor-pointer text-[var(--accent-info)] hover:underline select-none w-fit">
+                                {t("common.rawJson")}
+                              </summary>
+                              <pre className="mt-1.5 mb-0 max-h-48 overflow-auto rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2 font-mono-tabular text-[11px] text-[var(--fg-primary)]">
+                                {JSON.stringify(ev.payload, null, 2)}
+                              </pre>
+                            </details>
+                          ) : null}
                         </div>
-                      </div>
-                      {hasComplex ? (
-                        <details className="text-[11px]">
-                          <summary className="cursor-pointer text-[var(--accent-info)] hover:underline select-none w-fit">
-                            {t("common.rawJson")}
-                          </summary>
-                          <pre className="mt-1.5 mb-0 max-h-48 overflow-auto rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2 font-mono-tabular text-[11px] text-[var(--fg-primary)]">
-                            {JSON.stringify(ev.payload, null, 2)}
-                          </pre>
-                        </details>
-                      ) : null}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </Card>
+                      );
+                    })}
+                  </div>
+                )}
+              </Card>
+            </TabsContent>
+          </Tabs>
 
           {/* Approval Confirmation Dialog */}
           <ConfirmDialog
@@ -452,6 +538,25 @@ export function TaskDetailPage({ id }: { id: string }) {
             confirmLabel={t("taskDetail.approveConfirmAction")}
             busy={approving}
             onConfirm={handleConfirmApprove}
+          />
+
+          {/* Resume Task Confirmation Dialog */}
+          <ConfirmDialog
+            open={resumeOpen}
+            onOpenChange={setResumeOpen}
+            title={t("taskDetail.resumeConfirmTitle", { id: data.id.slice(0, 8) })}
+            description={t("taskDetail.resumeConfirmDesc")}
+            confirmLabel={t("common.confirm")}
+            busy={resuming}
+            onConfirm={handleConfirmResume}
+          />
+
+          {/* Rebind Account Dialog */}
+          <RebindAccountDialog
+            taskId={id}
+            open={rebindOpen}
+            onOpenChange={setRebindOpen}
+            onRebound={reload}
           />
 
           {/* Shared PR Detail Slide-Over Sheet */}
