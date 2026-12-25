@@ -5,13 +5,16 @@ import { ThemeProvider } from "./app/ThemeContext";
 import { AuthGate } from "./auth/AuthGate";
 import { ToastProvider } from "./components/ui/ToastProvider";
 import { I18nProvider } from "./i18n/I18nContext";
+import { AccountsPage } from "./pages/Accounts";
 import { ActivityPage } from "./pages/Activity";
 import { ConfigPage } from "./pages/Config";
+import { ContextPage } from "./pages/Context";
 import { OverviewPage } from "./pages/Overview";
 import { ProblemDetailPage } from "./pages/ProblemDetail";
 import { ProblemsPage } from "./pages/Problems";
 import { PullRequestsPage } from "./pages/PullRequests";
 import { ReworkPage } from "./pages/Rework";
+import { SystemPage } from "./pages/System";
 import { TaskDetailPage } from "./pages/TaskDetail";
 import { TasksPage } from "./pages/Tasks";
 
@@ -26,9 +29,12 @@ function DashboardRouter() {
   else if (pathname === "/problems") page = <ProblemsPage />;
   else if (pathname === "/tasks") page = <TasksPage />;
   else if (pathname === "/prs") page = <PullRequestsPage />;
+  else if (pathname === "/context") page = <ContextPage />;
   else if (pathname === "/activity") page = <ActivityPage />;
+  else if (pathname === "/accounts") page = <AccountsPage />;
   else if (pathname === "/config") page = <ConfigPage />;
   else if (pathname === "/rework") page = <ReworkPage />;
+  else if (pathname === "/system") page = <SystemPage />;
 
   return <AppShell pathname={pathname}>{page}</AppShell>;
 }

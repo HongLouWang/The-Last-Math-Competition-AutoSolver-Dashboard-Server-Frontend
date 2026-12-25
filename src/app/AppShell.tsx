@@ -17,8 +17,11 @@ import {
   Play,
   RefreshCw,
   RotateCcw,
+  Search,
+  Server,
   Settings,
   Sun,
+  Users,
   X,
 } from "lucide-react";
 import { ComponentType, ReactNode, useEffect, useState } from "react";
@@ -44,11 +47,14 @@ const MONITOR_NAV: NavItemDef[] = [
   { hash: "#/problems", pathname: "/problems", labelKey: "nav.problems", icon: BookOpen },
   { hash: "#/tasks", pathname: "/tasks", labelKey: "nav.tasks", icon: Cpu, badgeKey: "readyToSubmit" },
   { hash: "#/prs", pathname: "/prs", labelKey: "nav.prs", icon: GitPullRequest },
+  { hash: "#/context", pathname: "/context", labelKey: "nav.context", icon: Search },
   { hash: "#/activity", pathname: "/activity", labelKey: "nav.activity", icon: Activity },
 ];
 
 const CONTROL_NAV: NavItemDef[] = [
+  { hash: "#/accounts", pathname: "/accounts", labelKey: "nav.accounts", icon: Users },
   { hash: "#/rework", pathname: "/rework", labelKey: "nav.rework", icon: RotateCcw },
+  { hash: "#/system", pathname: "/system", labelKey: "nav.system", icon: Server },
   { hash: "#/config", pathname: "/config", labelKey: "nav.config", icon: Settings },
 ];
 
@@ -81,8 +87,11 @@ function getBreadcrumb(pathname: string, t: (k: MessageKey) => string): { sectio
   if (pathname === "/problems") return { section: t("nav.problems") };
   if (pathname === "/tasks") return { section: t("nav.tasks") };
   if (pathname === "/prs") return { section: t("nav.prs") };
+  if (pathname === "/context") return { section: t("nav.context") };
   if (pathname === "/activity") return { section: t("nav.activity") };
+  if (pathname === "/accounts") return { section: t("nav.accounts") };
   if (pathname === "/rework") return { section: t("nav.rework") };
+  if (pathname === "/system") return { section: t("nav.system") };
   if (pathname === "/config") return { section: t("nav.config") };
   return { section: t("nav.overview") };
 }

@@ -80,9 +80,9 @@ export function TaskDetailPage({ id }: { id: string }) {
   const activeTab =
     rawTab === "artifacts" || rawTab === "trace" || rawTab === "events" ? rawTab : "pipeline";
 
-  const rawRunId = searchParams.get("run_id");
+  const rawRunId = searchParams.get("run_id") ?? searchParams.get("run");
   const urlRunId = rawRunId && /^\d+$/.test(rawRunId) ? Number(rawRunId) : null;
-  const rawStepIdx = searchParams.get("step_idx");
+  const rawStepIdx = searchParams.get("step_idx") ?? searchParams.get("step");
   const urlStepIdx = rawStepIdx && /^\d+$/.test(rawStepIdx) ? Number(rawStepIdx) : null;
 
   // User-selected round state: preserved across 15s silent background polls!

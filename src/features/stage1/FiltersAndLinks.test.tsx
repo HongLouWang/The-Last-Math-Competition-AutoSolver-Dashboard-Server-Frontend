@@ -70,7 +70,7 @@ describe("Stage 1 filters, Rework multi-page scan & dirty bar, and GitHub proof 
     expect(window.location.hash).toContain("problem_id=00000000099");
   });
 
-  it("loads additional PR pages on ReworkPage when total > items.length, shows UnsavedChangesBar & revert, and edits per-problem limit", async () => {
+  it("loads server-side paginated rejected PRs on ReworkPage, shows UnsavedChangesBar & revert, and edits per-problem limit", async () => {
     setToken("t1");
     window.location.hash = "#/rework";
     const calls: Array<{ url: string; method?: string; body?: string }> = [];
@@ -88,7 +88,7 @@ describe("Stage 1 filters, Rework multi-page scan & dirty bar, and GitHub proof 
               max_submissions_per_problem: 10,
               poll_minutes: 10,
             },
-            rejections: { pending: 1 },
+            rejections: { pending: 2 },
           }),
           { status: 200 }
         );
@@ -130,15 +130,46 @@ describe("Stage 1 filters, Rework multi-page scan & dirty bar, and GitHub proof 
         );
       }
       return new Response(
-        JSON.stringify({ items: [], total: 51, limit: 50, offset: 0 }),
+        JSON.stringify({
+          items: [
+            {
+              id: 1,
+              task_id: "00000000-0000-0000-0000-000000000001",
+              problem_id: "00000000001",
+              branch: "submission-00000000001",
+              pr_number: 101,
+              pr_url: "https://github.com/org/repo/pull/101",
+              pr_state: "closed",
+              attempt_no: 1,
+              rework_of_submission_id: null,
+              created_at: null,
+              rejection: {
+                id: 1,
+                kind: "closed",
+                category: "lean_error",
+                summary: "page 1 rejection",
+                action_items: [],
+                status: "pending",
+                detected_at: null,
+              },
+            },
+          ],
+          total: 51,
+          limit: 50,
+          offset: 0,
+        }),
         { status: 200 }
       );
     });
 
     render(wrap(<ReworkPage />));
 
+    await waitFor(() => expect(screen.getAllByText("page 1 rejection").length).toBeGreaterThan(0));
+    expect(calls.some((c) => c.url.includes("prs?has_rejection=true&limit=50&offset=0"))).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
     await waitFor(() => expect(screen.getAllByText("page 2 rejection").length).toBeGreaterThan(0));
-    expect(screen.getByText(/Showing rejected PRs from the first 1 of 51 pull requests/i)).toBeInTheDocument();
+    expect(calls.some((c) => c.url.includes("prs?has_rejection=true&limit=50&offset=50"))).toBe(true);
 
     // Dirty tracking + was value + UnsavedChangesBar + revert
     const maxSubsInput = screen.getByLabelText("Max submissions per problem");

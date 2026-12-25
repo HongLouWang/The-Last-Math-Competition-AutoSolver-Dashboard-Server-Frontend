@@ -6,6 +6,7 @@ import { useHashRoute } from "../../app/router";
 import { PrDetailSheet } from "../../components/domain/PrDetailSheet";
 import { ResponsiveTable, TableColumn } from "../../components/domain/ResponsiveTable";
 import { StatusBadge } from "../../components/domain/StatusBadge";
+import { Pager } from "../../components/Pager";
 import { Button } from "../../components/ui/Button";
 import { Card, CardBody, CardHeader } from "../../components/ui/Card";
 import { Skeleton } from "../../components/ui/Skeleton";
@@ -15,12 +16,7 @@ import { useI18n } from "../../i18n/I18nContext";
 import type { Paged, ReworkSettingsPayload, SubmissionSummary } from "../../types";
 import { UnsavedChangeItem, UnsavedChangesBar } from "../config/UnsavedChangesBar";
 
-const MAX_PR_SCAN_PAGES = 10;
-
-interface ScannedPrsResult {
-  items: SubmissionSummary[];
-  total: number;
-}
+const REWORK_PR_LIMIT = 50;
 
 type PolicyFieldKey =
   | "rework.enabled"
@@ -40,26 +36,11 @@ export function ReworkPage() {
   const { pushToast } = useToast();
   const { searchParams, setQueryParams } = useHashRoute();
 
-  const fetchAllPrs = useCallback(async (): Promise<ScannedPrsResult> => {
-    const first = await api<Paged<SubmissionSummary>>("GET", "prs?limit=200&offset=0");
-    const collected = [...first.items];
-    const total = first.total;
-    if (total > collected.length) {
-      let offset = Math.max(first.limit || first.items.length, 50);
-      let pagesFetched = 1;
-      while (collected.length < total && pagesFetched < MAX_PR_SCAN_PAGES && offset < total) {
-        const nextPage = await api<Paged<SubmissionSummary>>("GET", `prs?limit=200&offset=${offset}`);
-        collected.push(...nextPage.items);
-        pagesFetched += 1;
-        const step = Math.max(nextPage.limit || nextPage.items.length, 50);
-        offset += step;
-      }
-    }
-    return { items: collected, total };
-  }, []);
-
+  const [offset, setOffset] = useState(0);
   const rework = useResource<ReworkSettingsPayload>("rework/settings");
-  const prs = useResource<ScannedPrsResult>("prs?limit=200&offset=0", { fetcher: fetchAllPrs });
+  const prs = useResource<Paged<SubmissionSummary>>(
+    `prs?has_rejection=true&limit=${REWORK_PR_LIMIT}&offset=${offset}`
+  );
 
   const rawInspect = searchParams.get("inspect_pr");
   const inspectPrId = rawInspect && /^\d+$/.test(rawInspect) ? Number(rawInspect) : null;
@@ -264,8 +245,6 @@ export function ReworkPage() {
     [prs.data]
   );
 
-  const scanTruncated = Boolean(prs.data && prs.data.total > prs.data.items.length);
-
   const rejectionEntries = useMemo(
     () => Object.entries(rework.data?.rejections ?? {}),
     [rework.data]
@@ -464,11 +443,6 @@ export function ReworkPage() {
           className="rounded-lg border border-[var(--status-err-fg)]/35 bg-[var(--status-err-bg)] px-4 py-2.5 text-[13px] text-[var(--status-err-fg)]"
         >
           {err}
-        </div>
-      ) : null}
-      {scanTruncated && prs.data ? (
-        <div className="rounded-lg border border-[var(--status-warn-fg)]/35 bg-[var(--status-warn-bg)] px-4 py-2.5 text-[13px] text-[var(--status-warn-fg)]">
-          {t("rework.scanWarning", { scanned: prs.data.items.length, total: prs.data.total })}
         </div>
       ) : null}
       {rework.error && !rework.data ? (
@@ -679,66 +653,76 @@ export function ReworkPage() {
 
       {/* Tracked Rejections Table */}
       <Card className="overflow-hidden">
-        <CardHeader title={`${t("rework.trackedTitle")} (${rejectedPrs.length})`} />
+        <CardHeader title={`${t("rework.trackedTitle")} (${prs.data?.total ?? rejectedPrs.length})`} />
         {prs.initialLoading && !prs.data ? (
           <CardBody className="flex flex-col gap-2.5">
             <Skeleton className="h-8 w-full" />
             <Skeleton className="h-10 w-full" />
           </CardBody>
         ) : (
-          <ResponsiveTable
-            rows={rejectedPrs}
-            rowKey={(pr) => pr.id}
-            columns={columns}
-            emptyMessage={t("rework.trackedEmpty")}
-            renderMobileCard={(pr) => (
-              <div className="flex flex-col gap-2">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 font-mono-tabular text-[13px]">
-                    {pr.problem_id ? (
-                      <a href={`#/problems/${pr.problem_id}`} className="text-[var(--accent-info)] no-underline">
-                        {`#${pr.problem_id}`}
-                      </a>
-                    ) : (
-                      <span>-</span>
-                    )}
-                    <span className="text-[var(--fg-secondary)]">PR #{pr.pr_number ?? pr.id}</span>
+          <CardBody className="p-0">
+            <ResponsiveTable
+              rows={rejectedPrs}
+              rowKey={(pr) => pr.id}
+              columns={columns}
+              emptyMessage={t("rework.trackedEmpty")}
+              renderMobileCard={(pr) => (
+                <div className="flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 font-mono-tabular text-[13px]">
+                      {pr.problem_id ? (
+                        <a href={`#/problems/${pr.problem_id}`} className="text-[var(--accent-info)] no-underline">
+                          {`#${pr.problem_id}`}
+                        </a>
+                      ) : (
+                        <span>-</span>
+                      )}
+                      <span className="text-[var(--fg-secondary)]">PR #{pr.pr_number ?? pr.id}</span>
+                    </div>
+                    <StatusBadge value={pr.rejection?.status} />
                   </div>
-                  <StatusBadge value={pr.rejection?.status} />
-                </div>
-                {pr.rejection?.category ? (
-                  <span className="self-start rounded border border-[var(--border-subtle)] bg-[var(--bg-sidebar)] px-1.5 py-0.5 text-[11px] font-mono-tabular text-[var(--fg-secondary)]">
-                    {pr.rejection.category}
-                  </span>
-                ) : null}
-                {pr.rejection?.summary ? (
-                  <p className="m-0 text-[12px] text-[var(--fg-secondary)]">{pr.rejection.summary}</p>
-                ) : null}
-                <div className="flex items-center justify-end gap-2 pt-1">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    aria-label={`PR #${pr.pr_number ?? pr.id} ${t("common.details")}`}
-                    onClick={() => openInspect(pr.id)}
-                  >
-                    {t("common.details")}
-                  </Button>
-                  {pr.rejection?.status === "exhausted" && pr.problem_id ? (
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      aria-label={`${t("rework.unlock")} ${pr.problem_id}`}
-                      disabled={unlockingId === pr.problem_id}
-                      onClick={() => unlockProblem(pr.problem_id!)}
-                    >
-                      <Unlock className="h-3 w-3" />
-                      {t("rework.unlock")}
-                    </Button>
+                  {pr.rejection?.category ? (
+                    <span className="self-start rounded border border-[var(--border-subtle)] bg-[var(--bg-sidebar)] px-1.5 py-0.5 text-[11px] font-mono-tabular text-[var(--fg-secondary)]">
+                      {pr.rejection.category}
+                    </span>
                   ) : null}
+                  {pr.rejection?.summary ? (
+                    <p className="m-0 text-[12px] text-[var(--fg-secondary)]">{pr.rejection.summary}</p>
+                  ) : null}
+                  <div className="flex items-center justify-end gap-2 pt-1">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      aria-label={`PR #${pr.pr_number ?? pr.id} ${t("common.details")}`}
+                      onClick={() => openInspect(pr.id)}
+                    >
+                      {t("common.details")}
+                    </Button>
+                    {pr.rejection?.status === "exhausted" && pr.problem_id ? (
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        aria-label={`${t("rework.unlock")} ${pr.problem_id}`}
+                        disabled={unlockingId === pr.problem_id}
+                        onClick={() => unlockProblem(pr.problem_id!)}
+                      >
+                        <Unlock className="h-3 w-3" />
+                        {t("rework.unlock")}
+                      </Button>
+                    ) : null}
+                  </div>
                 </div>
-              </div>
-            )}
-          />
+              )}
+            />
+            <div className="px-4 pb-3">
+              <Pager
+                offset={offset}
+                limit={REWORK_PR_LIMIT}
+                total={prs.data?.total ?? 0}
+                onChange={setOffset}
+              />
+            </div>
+          </CardBody>
         )}
       </Card>
 
