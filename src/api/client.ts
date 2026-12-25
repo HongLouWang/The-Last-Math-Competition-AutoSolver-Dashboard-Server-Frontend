@@ -1,4 +1,5 @@
 import { clearToken, getToken, setToken } from "../auth/token";
+import type { AuthSessionsPayload } from "../types";
 
 export class ApiError extends Error {
   constructor(
@@ -10,6 +11,8 @@ export class ApiError extends Error {
     this.name = "ApiError";
   }
 }
+
+export type HttpMethod = "GET" | "POST" | "PUT" | "DELETE";
 
 export function getApiBase(): string {
   const runtime = window.__TLMC_CONFIG__?.apiBaseUrl;
@@ -30,6 +33,41 @@ async function parseError(resp: Response): Promise<ApiError> {
   } catch {
     return new ApiError(resp.status, `http_${resp.status}`, resp.statusText);
   }
+}
+
+async function authorizedFetch(
+  fullPath: string,
+  init: Omit<RequestInit, "headers"> & { headers?: Record<string, string> } = {}
+): Promise<Response> {
+  const token = getToken();
+  const headers: Record<string, string> = { ...(init.headers ?? {}) };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  const resp = await fetch(buildUrl(fullPath), { ...init, headers });
+  if (resp.status === 401) {
+    clearToken();
+    window.dispatchEvent(new Event("tlmc:unauthorized"));
+    throw new ApiError(401, "unauthorized", "Session expired");
+  }
+  if (!resp.ok) {
+    throw await parseError(resp);
+  }
+  return resp;
+}
+
+async function requestJson<T>(fullPath: string, method: HttpMethod, body?: unknown): Promise<T> {
+  const headers: Record<string, string> = { Accept: "application/json" };
+  const init: Omit<RequestInit, "headers"> & { headers: Record<string, string> } = {
+    method,
+    headers,
+  };
+  if (body !== undefined && method !== "GET") {
+    headers["Content-Type"] = "application/json";
+    init.body = JSON.stringify(body);
+  }
+  const resp = await authorizedFetch(fullPath, init);
+  return (await resp.json()) as T;
 }
 
 export async function login(key: string): Promise<void> {
@@ -74,28 +112,27 @@ export async function checkSession(): Promise<boolean> {
   return resp.ok;
 }
 
-export async function api<T>(method: "GET" | "POST" | "PUT", path: string, body?: unknown): Promise<T> {
-  const token = getToken();
-  const headers: Record<string, string> = { Accept: "application/json" };
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
-  }
-  const init: RequestInit = { method, headers };
-  if (body !== undefined && method !== "GET") {
-    headers["Content-Type"] = "application/json";
-    init.body = JSON.stringify(body);
-  }
+export async function api<T>(method: HttpMethod, path: string, body?: unknown): Promise<T> {
   const clean = path.replace(/^\/+/, "");
-  const resp = await fetch(buildUrl(`/api/v1/${clean}`), init);
-  if (resp.status === 401) {
-    clearToken();
-    window.dispatchEvent(new Event("tlmc:unauthorized"));
-    throw new ApiError(401, "unauthorized", "Session expired");
-  }
-  if (!resp.ok) {
-    throw await parseError(resp);
-  }
-  return (await resp.json()) as T;
+  return requestJson<T>(`/api/v1/${clean}`, method, body);
+}
+
+export async function apiFetchBlob(path: string, signal?: AbortSignal): Promise<Blob> {
+  const clean = path.replace(/^\/+/, "");
+  const resp = await authorizedFetch(`/api/v1/${clean}`, { method: "GET", signal });
+  return await resp.blob();
+}
+
+export async function fetchSessions(): Promise<AuthSessionsPayload> {
+  return requestJson<AuthSessionsPayload>("/api/auth/sessions", "GET");
+}
+
+export async function revokeSession(id: number): Promise<{ id: number; revoked: boolean }> {
+  return requestJson<{ id: number; revoked: boolean }>(`/api/auth/sessions/${id}/revoke`, "POST");
+}
+
+export async function revokeOtherSessions(): Promise<{ revoked_count: number }> {
+  return requestJson<{ revoked_count: number }>("/api/auth/sessions/revoke-others", "POST");
 }
 
 export async function fetchHealthz(): Promise<Response> {
