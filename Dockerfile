@@ -12,7 +12,7 @@ COPY src ./src
 RUN npm run build
 
 
-FROM nginx:1.27-alpine
+FROM nginx:1.31-alpine
 
 ENV FRONTEND_HOST=127.0.0.1 \
     FRONTEND_PORT=8012 \
