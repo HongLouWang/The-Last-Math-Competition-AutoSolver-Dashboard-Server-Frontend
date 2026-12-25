@@ -39,8 +39,8 @@ describe("Grouped ConfigPage & visual revision diffs", () => {
       if (url.endsWith("/api/v1/config/schema")) {
         return new Response(
           JSON.stringify({
-            editable: ["max_parallel", "triage."],
-            protected: ["dry_run", "isolation."],
+            editable: ["max_parallel", "dry_run", "triage."],
+            protected: ["isolation."],
             settings_schema: {},
           }),
           { status: 200 }
@@ -109,10 +109,10 @@ describe("Grouped ConfigPage & visual revision diffs", () => {
       const url = String(input);
       calls.push({ url, method: init?.method, body: typeof init?.body === "string" ? init.body : undefined });
       if (url.endsWith("/api/v1/config") && init?.method === "PUT") {
-        return new Response(JSON.stringify({ revision: 15, changed: { dry_run: [true, false] } }), { status: 200 });
+        return new Response(JSON.stringify({ revision: 15, changed: { "isolation.enabled": [true, false] } }), { status: 200 });
       }
       if (url.endsWith("/api/v1/config/schema")) {
-        return new Response(JSON.stringify({ editable: ["max_parallel"], protected: ["dry_run"], settings_schema: {} }), {
+        return new Response(JSON.stringify({ editable: ["max_parallel", "dry_run"], protected: ["isolation."], settings_schema: {} }), {
           status: 200,
         });
       }
@@ -132,21 +132,24 @@ describe("Grouped ConfigPage & visual revision diffs", () => {
 
     await waitFor(() => expect(screen.getByLabelText("Max Parallel Workers")).toHaveValue(4));
 
+    // Dry Run is directly editable without unlocking protected settings
+    expect(screen.getByLabelText(/Dry Run/i)).not.toBeDisabled();
+
     // Protected switch is locked initially
-    expect(screen.getByLabelText(/Dry Run/i)).toBeDisabled();
+    expect(screen.getByLabelText(/Isolation Enabled/i)).toBeDisabled();
 
     // Unlock protected section
     fireEvent.click(screen.getByRole("button", { name: "Edit Protected…" }));
-    const dryRunToggle = screen.getByLabelText(/Dry Run/i);
-    expect(dryRunToggle).not.toBeDisabled();
-    fireEvent.click(dryRunToggle);
+    const isolationToggle = screen.getByLabelText(/Isolation Enabled/i);
+    expect(isolationToggle).not.toBeDisabled();
+    fireEvent.click(isolationToggle);
 
     // Save button remains disabled until both reason and confirm checkbox are provided
     const saveProtectedBtn = screen.getByRole("button", { name: "Save Protected Changes" });
     expect(saveProtectedBtn).toBeDisabled();
 
     fireEvent.change(screen.getByLabelText("Reason for protected change"), {
-      target: { value: "Switch to live submission" },
+      target: { value: "Temporarily disable sandbox" },
     });
     expect(saveProtectedBtn).toBeDisabled();
 
@@ -159,9 +162,9 @@ describe("Grouped ConfigPage & visual revision diffs", () => {
     const put = calls.find((c) => c.method === "PUT");
     expect(put?.body).toBe(
       JSON.stringify({
-        patch: { dry_run: false },
+        patch: { "isolation.enabled": false },
         confirm: true,
-        reason: "Switch to live submission",
+        reason: "Temporarily disable sandbox",
       })
     );
   });

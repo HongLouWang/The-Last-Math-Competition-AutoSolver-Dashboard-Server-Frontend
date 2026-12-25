@@ -1,4 +1,4 @@
-import { ArrowLeft, CheckCircle2, ChevronDown, ExternalLink, GitPullRequest, Play, RefreshCw, UserCheck } from "lucide-react";
+import { ArrowLeft, CheckCircle2, ChevronDown, ExternalLink, GitPullRequest, Loader2, Play, RefreshCw, UserCheck } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { ApiError, api } from "../../api/client";
 import { useResource } from "../../api/useResource";
@@ -230,8 +230,9 @@ export function TaskDetailPage({ id }: { id: string }) {
               </p>
             </div>
           </div>
-          <Button variant="primary" onClick={() => setApproveOpen(true)}>
-            {t("taskDetail.approveSubmission")}
+          <Button variant="primary" disabled={approving} aria-busy={approving || undefined} onClick={() => setApproveOpen(true)}>
+            {approving ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : null}
+            {approving ? t("common.saving") : t("taskDetail.approveSubmission")}
           </Button>
         </div>
       ) : null}

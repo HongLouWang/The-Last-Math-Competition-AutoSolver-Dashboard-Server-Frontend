@@ -1,4 +1,4 @@
-import { Lock, RefreshCw, RotateCcw, Save, ShieldAlert, Unlock } from "lucide-react";
+import { Loader2, Lock, RefreshCw, RotateCcw, Save, ShieldAlert, Unlock } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { ApiError, api } from "../../api/client";
 import { useResource } from "../../api/useResource";
@@ -314,7 +314,6 @@ export function ConfigPage() {
     );
   }
 
-  const hasEditableChanges = unsavedItems.length > 0;
   const hasProtectedChanges = Object.keys(protectedPatch).length > 0;
   const protectedCommonFields = PROTECTED_FIELDS.filter((f) => !f.advanced);
   const protectedAdvancedFields = PROTECTED_FIELDS.filter((f) => f.advanced);
@@ -338,12 +337,10 @@ export function ConfigPage() {
             <RefreshCw className={`h-3.5 w-3.5 ${cfg.isRefreshing ? "animate-spin" : ""}`} />
             {t("telemetry.refresh")}
           </Button>
-          {!hasEditableChanges ? (
-            <Button variant="primary" size="sm" disabled={saving || !cfg.data} onClick={saveEditable}>
-              <Save className="h-3.5 w-3.5" />
-              {saving ? t("common.saving") : t("config.saveChanges")}
-            </Button>
-          ) : null}
+          <Button variant="primary" size="sm" disabled={saving || !cfg.data} onClick={saveEditable}>
+            {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Save className="h-3.5 w-3.5" />}
+            {saving ? t("common.saving") : t("config.saveChanges")}
+          </Button>
         </div>
       </div>
 

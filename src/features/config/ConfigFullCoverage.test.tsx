@@ -107,8 +107,8 @@ function mockConfigFetch(configPayload: Record<string, unknown>, puts: Array<{ b
     if (url.endsWith("/api/v1/config/schema")) {
       return new Response(
         JSON.stringify({
-          editable: ["max_parallel", "prover.", "triage.", "reviewer.", "review.", "quota.", "submit.", "pr_tracker.", "resumer.", "rework."],
-          protected: ["dry_run", "isolation.", "github_id", "fork_repo", "upstream_repo", "lean.", "quota.glm_", "accounts.", "control."],
+          editable: ["max_parallel", "dry_run", "prover.", "triage.", "reviewer.", "review.", "quota.", "submit.", "pr_tracker.", "resumer.", "rework."],
+          protected: ["isolation.", "github_id", "fork_repo", "upstream_repo", "lean.", "quota.glm_", "accounts.", "control."],
           settings_schema: {},
         }),
         { status: 200 }
@@ -160,9 +160,12 @@ describe("ConfigPage full schema & array coverage", () => {
     const modelInputs = within(proverFallbacksRegion).getAllByLabelText("Model");
     fireEvent.change(modelInputs[1], { target: { value: "claude-sonnet-4" } });
 
-    // Preview diff and save
+    // Preview diff and save (top header Save Changes remains visible and clickable alongside bottom bar)
     fireEvent.click(screen.getByRole("button", { name: /preview diff/i }));
-    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+    const saveButtons = screen.getAllByRole("button", { name: "Save Changes" });
+    expect(saveButtons.length).toBe(2);
+    expect(saveButtons[0]).not.toBeDisabled();
+    fireEvent.click(saveButtons[0]);
 
     await waitFor(() => expect(puts.length).toBe(1));
     const sent = JSON.parse(puts[0].body) as { patch: Record<string, unknown> };

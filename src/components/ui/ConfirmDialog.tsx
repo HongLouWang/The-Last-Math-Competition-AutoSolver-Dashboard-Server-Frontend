@@ -1,4 +1,5 @@
 import * as AlertDialog from "@radix-ui/react-alert-dialog";
+import { Loader2 } from "lucide-react";
 import { ReactNode } from "react";
 import { useI18n } from "../../i18n/I18nContext";
 import { Button } from "./Button";
@@ -33,7 +34,7 @@ export function ConfirmDialog({
   const { t } = useI18n();
 
   return (
-    <AlertDialog.Root open={open} onOpenChange={onOpenChange}>
+    <AlertDialog.Root open={open} onOpenChange={(next) => { if (!busy) onOpenChange(next); }}>
       <AlertDialog.Portal>
         <AlertDialog.Overlay className="fixed inset-0 z-50 bg-[var(--bg-overlay)]" />
         <AlertDialog.Content className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5 shadow-xl focus:outline-none">
@@ -55,8 +56,10 @@ export function ConfirmDialog({
             <Button
               variant={destructive ? "danger" : "primary"}
               disabled={busy || confirmDisabled}
+              aria-busy={busy || undefined}
               onClick={onConfirm}
             >
+              {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : null}
               {busy ? t("common.saving") : (confirmLabel ?? t("common.confirm"))}
             </Button>
           </div>

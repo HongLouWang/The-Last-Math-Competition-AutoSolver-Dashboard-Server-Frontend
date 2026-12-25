@@ -93,7 +93,7 @@ describe("Dashboard pages", () => {
     render(<ConfigPage />);
     await waitFor(() => expect(screen.getByLabelText("Max Parallel Workers")).toHaveValue(4));
     fireEvent.change(screen.getByLabelText("Max Parallel Workers"), { target: { value: "6" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Save Changes" })[0]);
 
     await waitFor(() => expect(screen.getByText(/Saved \(revision 2\)/)).toBeInTheDocument());
     const put = calls.find((c) => c.method === "PUT");

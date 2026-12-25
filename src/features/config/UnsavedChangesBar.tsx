@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, RotateCcw, Save } from "lucide-react";
+import { ChevronDown, ChevronUp, Loader2, RotateCcw, Save } from "lucide-react";
 import { useState } from "react";
 import { useI18n } from "../../i18n/I18nContext";
 import { Button } from "../../components/ui/Button";
@@ -86,7 +86,7 @@ export function UnsavedChangesBar({ changes, saving, onDiscard, onSave }: Unsave
             {t("common.discard")}
           </Button>
           <Button variant="primary" size="sm" disabled={saving} onClick={onSave}>
-            <Save className="h-3.5 w-3.5" />
+            {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Save className="h-3.5 w-3.5" />}
             {saving ? t("common.saving") : t("config.saveChanges")}
           </Button>
         </div>

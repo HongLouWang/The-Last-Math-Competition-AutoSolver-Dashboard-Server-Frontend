@@ -208,6 +208,7 @@ export const DOMAIN_GROUPS: DomainGroupDef[] = [
     id: "submit_polling",
     titleKey: "config.groupSubmitPolling",
     fields: [
+      { path: "dry_run", labelKey: "config.fieldDryRun", type: "boolean" },
       { path: "submit.mode", labelKey: "config.fieldSubmitMode", type: "enum", options: ["manual", "auto"] },
       { path: "submit.max_prs_per_hour", labelKey: "config.fieldMaxPrsPerHour", type: "number" },
       { path: "pr_tracker.poll_minutes", labelKey: "config.fieldPrTrackerPoll", type: "number" },
@@ -267,7 +268,6 @@ export const DOMAIN_GROUPS: DomainGroupDef[] = [
 export const EDITABLE_FIELDS: FieldDef[] = DOMAIN_GROUPS.flatMap((g) => g.fields);
 
 export const PROTECTED_FIELDS: FieldDef[] = [
-  { path: "dry_run", labelKey: "config.fieldDryRun", type: "boolean", protected: true },
   { path: "isolation.enabled", labelKey: "config.fieldIsolationEnabled", type: "boolean", protected: true },
   { path: "isolation.triage", labelKey: "config.fieldIsolationTriage", type: "boolean", protected: true, advanced: true },
   { path: "isolation.resolve", labelKey: "config.fieldIsolationResolve", type: "boolean", protected: true, advanced: true },
