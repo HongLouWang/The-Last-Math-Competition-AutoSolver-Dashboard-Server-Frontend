@@ -1,5 +1,7 @@
 # TLMC AutoSolver Dashboard Frontend
 
+[中文版](./README.zh-CN.md)
+
 React + TypeScript + Vite web frontend for **The Last Math Competition AutoSolver Dashboard**.
 
 Designed to deploy and run independently via Docker (`nginx:1.27-alpine`, unprivileged UID `1000`), while seamlessly connecting to the Django Dashboard Server backend when present.
