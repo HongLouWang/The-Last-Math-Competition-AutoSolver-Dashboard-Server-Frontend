@@ -129,7 +129,7 @@ jobs:
           printf '%s\n' "$DEPLOY_SSH_KNOWN_HOSTS" > "$KNOWN_HOSTS_FILE"
           chmod 0600 "$KNOWN_HOSTS_FILE"
 
-          git branch -f main "${GITHUB_SHA}"
+          git update-ref refs/heads/main "${GITHUB_SHA}"
           git bundle create "$RUNNER_TEMP/repo.bundle" refs/heads/main
           git bundle verify "$RUNNER_TEMP/repo.bundle"
 
