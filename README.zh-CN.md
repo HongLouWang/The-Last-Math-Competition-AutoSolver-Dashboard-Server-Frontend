@@ -37,13 +37,13 @@ curl -fsS http://127.0.0.1:8012/frontend-healthz
 
 1. 准备宿主机 Compose 目录：
    ```bash
-   mkdir -p /opt/the-last-math-competition-autosolver-dashboard-server-frontend
+   mkdir -p /opt/tlmc-dashboard-frontend
    cp deploy/docker/compose.host.yaml \
-      /opt/the-last-math-competition-autosolver-dashboard-server-frontend/docker-compose.yml
+      /opt/tlmc-dashboard-frontend/docker-compose.yml
    ```
 2. 构建并启动容器（Nginx 严格绑定 `127.0.0.1:8012`）：
    ```bash
-   cd /opt/the-last-math-competition-autosolver-dashboard-server-frontend
+   cd /opt/tlmc-dashboard-frontend
    docker compose up -d --build
    ```
 3. 使用 `deploy/apache/tlmc-dashboard.conf.example` 在专用端口 `8080` 配置 Apache，将 `/`、`/assets/*`、`/config.js` 路由至 `127.0.0.1:8012`，并将 `/api/`、`/healthz`、`/static/` 路由至 Django 后端（`127.0.0.1:8011` 与 `/var/www/tlmc-dashboard-static/`）。

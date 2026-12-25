@@ -1,7 +1,7 @@
 services:
   frontend:
     build:
-      context: /The-Last-Math-Competition-AutoSolver/The-Last-Math-Competition-AutoSolver-Dashboard-Server-Frontend
+      context: ${DASHBOARD_FRONTEND_DIR:-/opt/tlmc-dashboard-frontend}
       dockerfile: Dockerfile
     image: tlmc-dashboard-frontend:node24-local
     container_name: The-Last-Math-Competition-AutoSolver-Dashboard-Server-Frontend
