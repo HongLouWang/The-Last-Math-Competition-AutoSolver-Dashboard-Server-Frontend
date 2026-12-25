@@ -5,6 +5,7 @@ import { setToken } from "../../auth/token";
 import { ToastProvider } from "../../components/ui/ToastProvider";
 import { I18nProvider } from "../../i18n/I18nContext";
 import type { AccountDetailPayload, AccountSummary, AccountsListPayload } from "../../types";
+import { formatLocalTimestamp } from "../../utils/time";
 import { AccountsPage } from "./AccountsPage";
 
 afterEach(() => {
@@ -104,8 +105,11 @@ describe("AccountsPage, AccountDetailSheet, AccountLimitsDialog, and QuotaSnapsh
     expect(screen.getAllByText("alpha@example.com").length).toBeGreaterThan(0);
     expect(screen.getAllByText("1 / 3").length).toBeGreaterThan(0);
     expect(screen.getAllByText("120k / 500k").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("2026-12-26 00:00Z").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("2026-12-25 01:30Z").length).toBeGreaterThan(0);
+    const expectedExpiry = formatLocalTimestamp("2026-12-26T00:00:00Z");
+    const expectedCooldown = formatLocalTimestamp("2026-12-25T01:30:00Z");
+    expect(expectedExpiry).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2} [+-]\d{2}:\d{2}$/);
+    expect(screen.getAllByText(expectedExpiry).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(expectedCooldown).length).toBeGreaterThan(0);
 
     fireEvent.change(screen.getByLabelText("Provider"), { target: { value: "zcode" } });
     expect(window.location.hash).toContain("provider=zcode");
@@ -255,12 +259,16 @@ describe("AccountsPage, AccountDetailSheet, AccountLimitsDialog, and QuotaSnapsh
       expect(calls.some((c) => c.url.endsWith("/api/v1/accounts/glm-alpha/refresh") && c.method === "POST")).toBe(true)
     );
 
-    // Edit Limits: clear daily_request_limit (blank -> null), update priority & toggle submit role
+    // Edit Limits: weekly/5h floors are edited as percentages (10% -> 20%), 0 clears daily_request_limit to null
     fireEvent.click(screen.getByRole("button", { name: "Edit Limits" }));
     const limitsDialog = await screen.findByRole("dialog", { name: /Edit Limits/i });
+    expect(within(limitsDialog).getByLabelText("Weekly Floor (%)")).toHaveValue(10);
+    expect(within(limitsDialog).getByLabelText("5h Floor (%)")).toHaveValue(15);
+    expect(within(limitsDialog).getAllByText("0 = no limit").length).toBe(3);
     fireEvent.click(within(limitsDialog).getByLabelText("submit"));
     fireEvent.change(within(limitsDialog).getByLabelText("Priority"), { target: { value: "5" } });
-    fireEvent.change(within(limitsDialog).getByLabelText("Daily Request Limit"), { target: { value: "" } });
+    fireEvent.change(within(limitsDialog).getByLabelText("Weekly Floor (%)"), { target: { value: "20" } });
+    fireEvent.change(within(limitsDialog).getByLabelText("Daily Request Limit"), { target: { value: "0" } });
     fireEvent.click(within(limitsDialog).getByRole("button", { name: "Save" }));
 
     await waitFor(() =>
@@ -271,7 +279,7 @@ describe("AccountsPage, AccountDetailSheet, AccountLimitsDialog, and QuotaSnapsh
       roles: ["prover", "triage", "submit"],
       priority: 5,
       max_concurrent: 3,
-      weekly_min: 0.1,
+      weekly_min: 0.2,
       five_hour_min: 0.15,
       daily_token_limit: 500000,
       weekly_token_limit: 2000000,

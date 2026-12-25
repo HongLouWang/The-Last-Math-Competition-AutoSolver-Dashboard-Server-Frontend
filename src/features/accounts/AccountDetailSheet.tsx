@@ -10,6 +10,7 @@ import { Skeleton } from "../../components/ui/Skeleton";
 import { useToast } from "../../components/ui/ToastProvider";
 import { useI18n } from "../../i18n/I18nContext";
 import type { AccountDetailPayload } from "../../types";
+import { formatLocalTimestamp } from "../../utils/time";
 import { AccountLimitsDialog } from "./AccountLimitsDialog";
 import { AccountOnboardDialog } from "./AccountOnboardDialog";
 import { AccountReadingsList } from "./AccountReadingsList";
@@ -22,10 +23,7 @@ export interface AccountDetailSheetProps {
 }
 
 function formatTimestamp(iso: string | null | undefined): string {
-  if (!iso) return "-";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toISOString().replace("T", " ").slice(0, 16) + "Z";
+  return formatLocalTimestamp(iso);
 }
 
 function formatEventVal(val: unknown): string {

@@ -16,15 +16,24 @@ export interface AccountLimitsDialogProps {
   onSaved: () => void;
 }
 
-function numToString(val: number | null | undefined): string {
-  return val === null || val === undefined ? "" : String(val);
+function fractionToPercentString(val: number | null | undefined): string {
+  if (val === null || val === undefined || !Number.isFinite(val)) return "";
+  const pct = Math.round(val * 10_000) / 100;
+  return String(pct);
 }
 
-function parseOptionalFloat(raw: string): number | null {
+function limitToString(val: number | null | undefined): string {
+  if (val === null || val === undefined || !Number.isFinite(val) || val <= 0) return "0";
+  return String(Math.trunc(val));
+}
+
+function parseOptionalPercentToFraction(raw: string): number | null {
   const trimmed = raw.trim();
   if (trimmed === "") return null;
   const n = Number(trimmed);
-  return Number.isFinite(n) ? n : null;
+  if (!Number.isFinite(n)) return null;
+  const clamped = Math.max(0, Math.min(100, n));
+  return Math.round(clamped * 100) / 10_000;
 }
 
 function parseOptionalInt(raw: string): number | null {
@@ -34,6 +43,12 @@ function parseOptionalInt(raw: string): number | null {
   return Number.isFinite(n) ? Math.trunc(n) : null;
 }
 
+function parseOptionalCap(raw: string): number | null {
+  const parsed = parseOptionalInt(raw);
+  if (parsed === null || parsed <= 0) return null;
+  return parsed;
+}
+
 export function AccountLimitsDialog({ account, open, onOpenChange, onSaved }: AccountLimitsDialogProps) {
   const { t } = useI18n();
   const { pushToast } = useToast();
@@ -41,11 +56,11 @@ export function AccountLimitsDialog({ account, open, onOpenChange, onSaved }: Ac
   const [roles, setRoles] = useState<string[]>([]);
   const [priority, setPriority] = useState("0");
   const [maxConcurrent, setMaxConcurrent] = useState("1");
-  const [weeklyMin, setWeeklyMin] = useState("");
-  const [fiveHourMin, setFiveHourMin] = useState("");
-  const [dailyTokenLimit, setDailyTokenLimit] = useState("");
-  const [weeklyTokenLimit, setWeeklyTokenLimit] = useState("");
-  const [dailyRequestLimit, setDailyRequestLimit] = useState("");
+  const [weeklyMinPct, setWeeklyMinPct] = useState("");
+  const [fiveHourMinPct, setFiveHourMinPct] = useState("");
+  const [dailyTokenLimit, setDailyTokenLimit] = useState("0");
+  const [weeklyTokenLimit, setWeeklyTokenLimit] = useState("0");
+  const [dailyRequestLimit, setDailyRequestLimit] = useState("0");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -53,11 +68,11 @@ export function AccountLimitsDialog({ account, open, onOpenChange, onSaved }: Ac
     setRoles([...account.roles]);
     setPriority(String(account.priority));
     setMaxConcurrent(String(account.max_concurrent));
-    setWeeklyMin(numToString(account.weekly_min));
-    setFiveHourMin(numToString(account.five_hour_min));
-    setDailyTokenLimit(numToString(account.daily_token_limit));
-    setWeeklyTokenLimit(numToString(account.weekly_token_limit));
-    setDailyRequestLimit(numToString(account.daily_request_limit));
+    setWeeklyMinPct(fractionToPercentString(account.weekly_min));
+    setFiveHourMinPct(fractionToPercentString(account.five_hour_min));
+    setDailyTokenLimit(limitToString(account.daily_token_limit));
+    setWeeklyTokenLimit(limitToString(account.weekly_token_limit));
+    setDailyRequestLimit(limitToString(account.daily_request_limit));
   }, [open, account]);
 
   function toggleRole(role: string) {
@@ -76,11 +91,11 @@ export function AccountLimitsDialog({ account, open, onOpenChange, onSaved }: Ac
       priority: parsedPriority !== null && parsedPriority >= 0 ? parsedPriority : account.priority,
       max_concurrent:
         parsedMaxConcurrent !== null && parsedMaxConcurrent >= 0 ? parsedMaxConcurrent : account.max_concurrent,
-      weekly_min: parseOptionalFloat(weeklyMin),
-      five_hour_min: parseOptionalFloat(fiveHourMin),
-      daily_token_limit: parseOptionalInt(dailyTokenLimit),
-      weekly_token_limit: parseOptionalInt(weeklyTokenLimit),
-      daily_request_limit: parseOptionalInt(dailyRequestLimit),
+      weekly_min: parseOptionalPercentToFraction(weeklyMinPct),
+      five_hour_min: parseOptionalPercentToFraction(fiveHourMinPct),
+      daily_token_limit: parseOptionalCap(dailyTokenLimit),
+      weekly_token_limit: parseOptionalCap(weeklyTokenLimit),
+      daily_request_limit: parseOptionalCap(dailyRequestLimit),
     };
 
     setSaving(true);
@@ -185,37 +200,58 @@ export function AccountLimitsDialog({ account, open, onOpenChange, onSaved }: Ac
                 />
               </label>
 
-              <label className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)]">
-                <span>{t("accounts.fieldWeeklyFloor")}</span>
-                <input
-                  type="number"
-                  min={0}
-                  max={1}
-                  step={0.01}
-                  disabled={saving}
-                  value={weeklyMin}
-                  onChange={(e) => setWeeklyMin(e.target.value)}
-                  className={inputClass}
-                />
-              </label>
+              <div className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)]">
+                <label htmlFor="acct-limit-weekly-floor">{t("accounts.fieldWeeklyFloor")}</label>
+                <div className="relative flex items-center">
+                  <input
+                    id="acct-limit-weekly-floor"
+                    type="number"
+                    min={0}
+                    max={100}
+                    step={0.1}
+                    disabled={saving}
+                    placeholder={t("accounts.percentPlaceholder")}
+                    value={weeklyMinPct}
+                    onChange={(e) => setWeeklyMinPct(e.target.value)}
+                    className={`${inputClass} pr-7`}
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute right-2.5 text-[12px] font-mono-tabular text-[var(--fg-muted)]"
+                  >
+                    %
+                  </span>
+                </div>
+              </div>
 
-              <label className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)]">
-                <span>{t("accounts.fieldFiveHourFloor")}</span>
-                <input
-                  type="number"
-                  min={0}
-                  max={1}
-                  step={0.01}
-                  disabled={saving}
-                  value={fiveHourMin}
-                  onChange={(e) => setFiveHourMin(e.target.value)}
-                  className={inputClass}
-                />
-              </label>
+              <div className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)]">
+                <label htmlFor="acct-limit-five-hour-floor">{t("accounts.fieldFiveHourFloor")}</label>
+                <div className="relative flex items-center">
+                  <input
+                    id="acct-limit-five-hour-floor"
+                    type="number"
+                    min={0}
+                    max={100}
+                    step={0.1}
+                    disabled={saving}
+                    placeholder={t("accounts.percentPlaceholder")}
+                    value={fiveHourMinPct}
+                    onChange={(e) => setFiveHourMinPct(e.target.value)}
+                    className={`${inputClass} pr-7`}
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute right-2.5 text-[12px] font-mono-tabular text-[var(--fg-muted)]"
+                  >
+                    %
+                  </span>
+                </div>
+              </div>
 
-              <label className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)]">
-                <span>{t("accounts.fieldDailyTokenLimit")}</span>
+              <div className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)]">
+                <label htmlFor="acct-limit-daily-tokens">{t("accounts.fieldDailyTokenLimit")}</label>
                 <input
+                  id="acct-limit-daily-tokens"
                   type="number"
                   min={0}
                   step={1}
@@ -224,11 +260,15 @@ export function AccountLimitsDialog({ account, open, onOpenChange, onSaved }: Ac
                   onChange={(e) => setDailyTokenLimit(e.target.value)}
                   className={inputClass}
                 />
-              </label>
+                <span className="text-[11px] text-[var(--fg-muted)]">
+                  {t("accounts.zeroUnlimitedHint")}
+                </span>
+              </div>
 
-              <label className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)]">
-                <span>{t("accounts.fieldWeeklyTokenLimit")}</span>
+              <div className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)]">
+                <label htmlFor="acct-limit-weekly-tokens">{t("accounts.fieldWeeklyTokenLimit")}</label>
                 <input
+                  id="acct-limit-weekly-tokens"
                   type="number"
                   min={0}
                   step={1}
@@ -237,11 +277,15 @@ export function AccountLimitsDialog({ account, open, onOpenChange, onSaved }: Ac
                   onChange={(e) => setWeeklyTokenLimit(e.target.value)}
                   className={inputClass}
                 />
-              </label>
+                <span className="text-[11px] text-[var(--fg-muted)]">
+                  {t("accounts.zeroUnlimitedHint")}
+                </span>
+              </div>
 
-              <label className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)] sm:col-span-2">
-                <span>{t("accounts.fieldDailyRequestLimit")}</span>
+              <div className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)] sm:col-span-2">
+                <label htmlFor="acct-limit-daily-requests">{t("accounts.fieldDailyRequestLimit")}</label>
                 <input
+                  id="acct-limit-daily-requests"
                   type="number"
                   min={0}
                   step={1}
@@ -250,7 +294,10 @@ export function AccountLimitsDialog({ account, open, onOpenChange, onSaved }: Ac
                   onChange={(e) => setDailyRequestLimit(e.target.value)}
                   className={inputClass}
                 />
-              </label>
+                <span className="text-[11px] text-[var(--fg-muted)]">
+                  {t("accounts.zeroUnlimitedHint")}
+                </span>
+              </div>
             </div>
 
             <div className="mt-2 flex items-center justify-end gap-2">

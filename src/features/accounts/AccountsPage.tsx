@@ -18,6 +18,7 @@ import {
   type AccountsListPayload,
   type AccountsRefreshAllPayload,
 } from "../../types";
+import { formatLocalTimestamp } from "../../utils/time";
 import { AccountDetailSheet } from "./AccountDetailSheet";
 import { AccountOnboardDialog } from "./AccountOnboardDialog";
 import { AccountReadingsList } from "./AccountReadingsList";
@@ -27,10 +28,7 @@ const ROLES = ["triage", "prover", "reviewer", "sync", "submit"] as const;
 const STATUSES = ["active", "cooldown", "exhausted", "disabled", "needs_reauth"] as const;
 
 function formatTimestamp(iso: string | null | undefined): string {
-  if (!iso) return "-";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toISOString().replace("T", " ").slice(0, 16) + "Z";
+  return formatLocalTimestamp(iso);
 }
 
 function formatCompact(value: number): string {
