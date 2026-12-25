@@ -1,10 +1,10 @@
 services:
   frontend:
     build:
-      context: /The-Last-Math-Competition-AutoResolver/The-Last-Math-Competition-AutoResolver-Dashboard-Server-Frontend
+      context: /The-Last-Math-Competition-AutoSolver/The-Last-Math-Competition-AutoSolver-Dashboard-Server-Frontend
       dockerfile: Dockerfile
     image: tlmc-dashboard-frontend:node24-local
-    container_name: The-Last-Math-Competition-AutoResolver-Dashboard-Server-Frontend
+    container_name: The-Last-Math-Competition-AutoSolver-Dashboard-Server-Frontend
     network_mode: host
     restart: unless-stopped
     init: true

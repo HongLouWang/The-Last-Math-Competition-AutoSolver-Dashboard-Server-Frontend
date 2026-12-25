@@ -66,7 +66,7 @@ server {
 
     location = /frontend-healthz {
         default_type application/json;
-        return 200 '{"status":"ok","service":"tlmc-autoresolver-dashboard-frontend"}\n';
+        return 200 '{"status":"ok","service":"tlmc-autosolver-dashboard-frontend"}\n';
     }
 
     location = /config.js {

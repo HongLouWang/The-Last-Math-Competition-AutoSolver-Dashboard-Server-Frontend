@@ -34,7 +34,7 @@ export const enMessages = {
   "lang.zh": "中文",
 
   // AuthGate
-  "auth.title": "TLMC AutoResolver",
+  "auth.title": "TLMC AutoSolver",
   "auth.subtitle": "Enter the dashboard access key to connect to the control plane.",
   "auth.checking": "Verifying session…",
   "auth.accessKey": "Access key",

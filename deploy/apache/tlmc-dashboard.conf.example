@@ -1,4 +1,4 @@
-# Apache dedicated-port virtual host for TLMC AutoResolver Dashboard (Frontend + Backend)
+# Apache dedicated-port virtual host for TLMC AutoSolver Dashboard (Frontend + Backend)
 #
 # Unified Topology (both containers deployed independently via Docker on host):
 #   Host Apache :8080
@@ -16,7 +16,7 @@
 #   a2enmod proxy proxy_http alias
 #   a2ensite tlmc-dashboard
 #   apache2ctl configtest && systemctl reload apache2
-#   ufw allow 8080/tcp comment 'TLMC AutoResolver Dashboard HTTP'
+#   ufw allow 8080/tcp comment 'TLMC AutoSolver Dashboard HTTP'
 
 Listen 8080
 

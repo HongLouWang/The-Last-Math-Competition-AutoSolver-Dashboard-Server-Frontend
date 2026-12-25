@@ -1,6 +1,6 @@
-# TLMC AutoResolver Dashboard Frontend
+# TLMC AutoSolver Dashboard Frontend
 
-React + TypeScript + Vite web frontend for **The Last Math Competition AutoResolver Dashboard**.
+React + TypeScript + Vite web frontend for **The Last Math Competition AutoSolver Dashboard**.
 
 Designed to deploy and run independently via Docker (`nginx:1.27-alpine`, unprivileged UID `1000`), while seamlessly connecting to the Django Dashboard Server backend when present.
 
@@ -17,7 +17,7 @@ By default, Vite dev server listens on `http://127.0.0.1:5173` and proxies `/api
 
 ## Standalone Docker Deployment
 
-Run the frontend container independently of the parent AutoResolver or Dashboard Server repositories:
+Run the frontend container independently of the parent AutoSolver or Dashboard Server repositories:
 
 ```bash
 docker compose up -d --build
@@ -35,13 +35,13 @@ Runtime environment variables (injected into `/config.js` and Nginx at container
 
 1. Prepare the host Compose directory:
    ```bash
-   mkdir -p /opt/the-last-math-competition-autoresolver-dashboard-server-frontend
+   mkdir -p /opt/the-last-math-competition-autosolver-dashboard-server-frontend
    cp deploy/docker/compose.host.yaml \
-      /opt/the-last-math-competition-autoresolver-dashboard-server-frontend/docker-compose.yml
+      /opt/the-last-math-competition-autosolver-dashboard-server-frontend/docker-compose.yml
    ```
 2. Build and start the container (Nginx binds strictly to `127.0.0.1:8012`):
    ```bash
-   cd /opt/the-last-math-competition-autoresolver-dashboard-server-frontend
+   cd /opt/the-last-math-competition-autosolver-dashboard-server-frontend
    docker compose up -d --build
    ```
 3. Configure Apache on dedicated port `8080` using `deploy/apache/tlmc-dashboard.conf.example` so `/`, `/assets/*`, and `/config.js` route to `127.0.0.1:8012`, while `/api/`, `/healthz`, and `/static/` route to the Django backend (`127.0.0.1:8011` and `/var/www/tlmc-dashboard-static/`).
@@ -53,7 +53,7 @@ Runtime environment variables (injected into `/config.js` and Nginx at container
   `Authorization: Bearer <token>` to `/api/v1/*`.
 - For cross-origin deployments, set `VITE_API_BASE` at build time (see `.env.example`) or inject
   `window.__TLMC_CONFIG__ = { apiBaseUrl: "https://dashboard-api.example.com" }` in `/config.js`.
-- All PR tracking, rejection detection, reason summarization, and rework execution run inside AutoResolver; the
+- All PR tracking, rejection detection, reason summarization, and rework execution run inside AutoSolver; the
   frontend only displays status and triggers allow-listed actions.
 
 ## Theme, Localization & Self-Hosted Assets

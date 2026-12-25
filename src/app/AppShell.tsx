@@ -387,13 +387,13 @@ export function AppShell({ pathname, children }: AppShellProps) {
             <a
               href="#/"
               className="flex items-center gap-2 text-[var(--fg-primary)] no-underline min-w-0"
-              title="TLMC AutoResolver"
+              title="TLMC AutoSolver"
             >
               <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded border border-[var(--border-strong)] bg-[var(--bg-elevated)] font-mono text-[14px] font-semibold">
                 Σ
               </span>
               {!collapsed ? (
-                <span className="truncate text-[13px] font-semibold tracking-tight">TLMC AutoResolver</span>
+                <span className="truncate text-[13px] font-semibold tracking-tight">TLMC AutoSolver</span>
               ) : null}
             </a>
             {!collapsed ? (
@@ -437,7 +437,7 @@ export function AppShell({ pathname, children }: AppShellProps) {
                   <span className="inline-flex h-7 w-7 items-center justify-center rounded border border-[var(--border-strong)] bg-[var(--bg-elevated)] font-mono text-[14px] font-semibold">
                     Σ
                   </span>
-                  <span>TLMC AutoResolver</span>
+                  <span>TLMC AutoSolver</span>
                 </Dialog.Title>
                 <Dialog.Close
                   aria-label={t("common.close")}

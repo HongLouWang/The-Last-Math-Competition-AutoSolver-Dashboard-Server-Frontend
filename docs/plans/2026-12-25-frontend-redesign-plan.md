@@ -1,8 +1,8 @@
-# TLMC AutoResolver Dashboard Frontend Redesign Implementation Plan
+# TLMC AutoSolver Dashboard Frontend Redesign Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Redesign `The-Last-Math-Competition-AutoResolver-Dashboard-Server-Frontend` into a precision scientific mission-control console (dark/light/system theme, built-in `en`/`zh-CN` bilingual toggle, KaTeX math conjecture rendering, silent SWR polling with `503`/`504` snapshot retention, URL-synced filtering, shared slide-over PR inspector, structured round/triage/diff views, and mobile card degradation) with **zero backend or RPC protocol changes**.
+**Goal:** Redesign `The-Last-Math-Competition-AutoSolver-Dashboard-Server-Frontend` into a precision scientific mission-control console (dark/light/system theme, built-in `en`/`zh-CN` bilingual toggle, KaTeX math conjecture rendering, silent SWR polling with `503`/`504` snapshot retention, URL-synced filtering, shared slide-over PR inspector, structured round/triage/diff views, and mobile card degradation) with **zero backend or RPC protocol changes**.
 
 **Architecture:** Modular feature-sliced React 19 + TypeScript SPA (`src/app`, `src/i18n`, `src/components/{ui,domain}`, `src/features/{overview,problems,tasks,prs,config,rework}`) styled with Tailwind CSS v4 (`@tailwindcss/vite`) and CSS custom property tokens (`src/styles/tokens.css`), backed by accessible Radix headless primitives, self-hosted `Geist` / `JetBrains Mono` / `KaTeX` assets, and a lightweight stale-while-revalidate `useResource` hook layered directly over the existing `src/api/client.ts`.
 
@@ -12,14 +12,14 @@
 
 ## Global Constraints
 
-- **Zero backend changes**: Do not modify `The-Last-Math-Competition-AutoResolver-Dashboard-Server` or `tlmc` Python code. Consume only existing `/healthz`, `/api/auth/{login,logout,me}`, and allow-listed `/api/v1/*` routes.
+- **Zero backend changes**: Do not modify `The-Last-Math-Competition-AutoSolver-Dashboard-Server` or `tlmc` Python code. Consume only existing `/healthz`, `/api/auth/{login,logout,me}`, and allow-listed `/api/v1/*` routes.
 - **No external CDN calls**: All UI fonts, monospace fonts, icons, and KaTeX stylesheets/`.woff2` math fonts must bundle locally into `dist/assets/*` via Vite.
 - **Dockerfile compatibility**: Keep `@tailwindcss/vite` configured inside `vite.config.ts` and CSS imports under `src/` so the existing `Dockerfile` (`COPY index.html tsconfig.json vite.config.ts ./` + `COPY src ./src` → `npm run build`) succeeds with zero structural breakage.
 - **Default locale & theme**: `I18nProvider` defaults to `"en"` (`localStorage` key `tlmc.locale`) so existing English Vitest selectors and repository conventions stay 100% compatible; `ThemeProvider` defaults to `"dark"` (`localStorage` key `tlmc.theme`).
 - **Accessibility & existing test contracts**: Preserve `<input aria-label="Access key">`, `"Unlock"`, `<nav aria-label="Primary">`, nav link labels (`Overview`, `Problems`, `Tasks`, `Pull Requests`, `Rework`, `Config`), `"Log out"`, filter labels (`"Local status"`, `"Upstream status"`, `"Min triage"`, `"Search problems"`, `"Task state"`, `"PR state"`), and config/rework field `aria-label`s (`"Max Parallel Workers"`, `"Save Changes"`, `"Rejection detection"`, `"Resubmit strategy"`, `"Unlock"`).
 - **XSS-safe math/Markdown**: Never enable `rehype-raw` or `dangerouslySetInnerHTML` on untrusted problem statements or GitHub PR comments.
 - **Tabular numbers**: Apply `font-mono tabular-nums` to all problem IDs, task UUIDs, PR numbers, round counts, triage scores, quota numbers, and timestamps.
-- **Commit scope**: Work and commit strictly inside the `The-Last-Math-Competition-AutoResolver-Dashboard-Server-Frontend` git repository; keep `npm test` and `npm run build` green at the end of every task.
+- **Commit scope**: Work and commit strictly inside the `The-Last-Math-Competition-AutoSolver-Dashboard-Server-Frontend` git repository; keep `npm test` and `npm run build` green at the end of every task.
 
 ## File Structure
 
@@ -140,7 +140,7 @@ src/
 
 - [ ] **Step 1: Install curated frontend packages**
 
-Run inside `The-Last-Math-Competition-AutoResolver-Dashboard-Server-Frontend`:
+Run inside `The-Last-Math-Competition-AutoSolver-Dashboard-Server-Frontend`:
 ```bash
 npm install tailwindcss @tailwindcss/vite lucide-react \
   @radix-ui/react-dialog @radix-ui/react-alert-dialog @radix-ui/react-tabs \
@@ -730,7 +730,7 @@ Update `index.html` to initialize `data-theme` synchronously before paint:
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>TLMC AutoResolver Dashboard</title>
+    <title>TLMC AutoSolver Dashboard</title>
     <script>
       (function () {
         try {
