@@ -12,6 +12,7 @@ export const zhMessages: Record<MessageKey, string> = {
   "common.close": "关闭",
   "common.copy": "复制",
   "common.copied": "已复制",
+  "common.copyFailed": "复制到剪贴板失败",
   "common.details": "详情",
   "common.all": "全部",
   "common.none": "无",

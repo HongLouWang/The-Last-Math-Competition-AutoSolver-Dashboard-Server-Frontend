@@ -10,6 +10,7 @@ export const enMessages = {
   "common.close": "Close",
   "common.copy": "Copy",
   "common.copied": "Copied",
+  "common.copyFailed": "Failed to copy to clipboard",
   "common.details": "Details",
   "common.all": "All",
   "common.none": "None",

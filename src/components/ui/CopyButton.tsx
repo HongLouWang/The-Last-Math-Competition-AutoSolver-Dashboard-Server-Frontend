@@ -1,6 +1,8 @@
 import { Check, Copy } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { MouseEvent, useEffect, useRef, useState } from "react";
 import { useI18n } from "../../i18n/I18nContext";
+import { copyTextToClipboard } from "../../utils/clipboard";
+import { useToast } from "./ToastProvider";
 
 export interface CopyButtonProps {
   value: string;
@@ -10,6 +12,7 @@ export interface CopyButtonProps {
 
 export function CopyButton({ value, label, className = "" }: CopyButtonProps) {
   const { t } = useI18n();
+  const { pushToast } = useToast();
   const [copied, setCopied] = useState(false);
   const timerRef = useRef<number | null>(null);
 
@@ -21,18 +24,17 @@ export function CopyButton({ value, label, className = "" }: CopyButtonProps) {
     };
   }, []);
 
-  async function handleCopy() {
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(value);
-      }
+  async function handleCopy(event: MouseEvent<HTMLButtonElement>) {
+    event.stopPropagation();
+    const ok = await copyTextToClipboard(value, event.currentTarget);
+    if (ok) {
       setCopied(true);
       if (timerRef.current !== null) {
         window.clearTimeout(timerRef.current);
       }
       timerRef.current = window.setTimeout(() => setCopied(false), 1500);
-    } catch {
-      // ignore clipboard permission errors
+    } else {
+      pushToast({ title: t("common.copyFailed"), tone: "err" });
     }
   }
 
@@ -45,12 +47,12 @@ export function CopyButton({ value, label, className = "" }: CopyButtonProps) {
       aria-label={accessibleLabel}
       title={copied ? t("common.copied") : accessibleLabel}
       className={[
-        "inline-flex items-center gap-1 rounded px-1.5 py-1 text-[12px] leading-4 font-medium transition-colors cursor-pointer",
+        "inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-1 text-[12px] leading-4 font-medium transition-colors cursor-pointer",
         "border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--fg-secondary)]",
         "hover:bg-[var(--bg-elevated)] hover:text-[var(--fg-primary)] hover:border-[var(--border-strong)]",
         "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent-info)]",
-        copied ? "text-[var(--status-ok-fg)] border-[var(--status-ok-fg)]/40" : "",
         className,
+        copied ? "opacity-100 text-[var(--status-ok-fg)] border-[var(--status-ok-fg)]/40" : "",
       ]
         .filter(Boolean)
         .join(" ")}

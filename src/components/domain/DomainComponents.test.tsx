@@ -99,6 +99,7 @@ describe("Domain & UI primitives", () => {
 
   it("copies text to clipboard and shows copied feedback in CopyButton", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(window, "isSecureContext", { configurable: true, value: true });
     Object.defineProperty(navigator, "clipboard", {
       configurable: true,
       value: { writeText },
@@ -117,5 +118,54 @@ describe("Domain & UI primitives", () => {
     await waitFor(() => {
       expect(screen.getByText("Copied")).toBeInTheDocument();
     });
+  });
+
+  it("falls back to execCommand and stops click propagation in CopyButton", async () => {
+    Object.defineProperty(window, "isSecureContext", { configurable: true, value: false });
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: undefined,
+    });
+    const execCommand = vi.fn().mockReturnValue(true);
+    document.execCommand = execCommand;
+    const parentClick = vi.fn();
+
+    render(
+      <I18nProvider initialLocale="en">
+        <div onClick={parentClick}>
+          <CopyButton value="fallback-branch" label="Copy branch" />
+        </div>
+      </I18nProvider>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Copy branch/i }));
+
+    expect(parentClick).not.toHaveBeenCalled();
+    expect(execCommand).toHaveBeenCalledWith("copy");
+    await waitFor(() => {
+      expect(screen.getByText("Copied")).toBeInTheDocument();
+    });
+  });
+
+  it("does not show copied state when copy fails completely", async () => {
+    Object.defineProperty(window, "isSecureContext", { configurable: true, value: false });
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: undefined,
+    });
+    document.execCommand = vi.fn().mockReturnValue(false);
+
+    render(
+      <I18nProvider initialLocale="en">
+        <CopyButton value="will-fail" label="Copy text" />
+      </I18nProvider>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Copy text/i }));
+
+    await waitFor(() => {
+      expect(document.execCommand).toHaveBeenCalledWith("copy");
+    });
+    expect(screen.queryByText("Copied")).not.toBeInTheDocument();
   });
 });
