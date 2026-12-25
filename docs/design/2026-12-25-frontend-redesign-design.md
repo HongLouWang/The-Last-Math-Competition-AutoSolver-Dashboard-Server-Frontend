@@ -1,8 +1,8 @@
-# TLMC AutoResolver Dashboard Frontend — Redesign Specification
+# TLMC AutoSolver Dashboard Frontend — Redesign Specification
 
 - **Status**: Approved design specification (2026-12-25)
-- **Scope**: Frontend UI/UX, design system, information architecture, bilingual localization, and internal component architecture for `tlmc-autoresolver-dashboard-frontend`
-- **Backend Impact**: **Zero** — preserves 100% compatibility with existing `/healthz`, `/api/auth/*`, and `/api/v1/*` endpoints exposed by `The-Last-Math-Competition-AutoResolver-Dashboard-Server`
+- **Scope**: Frontend UI/UX, design system, information architecture, bilingual localization, and internal component architecture for `tlmc-autosolver-dashboard-frontend`
+- **Backend Impact**: **Zero** — preserves 100% compatibility with existing `/healthz`, `/api/auth/*`, and `/api/v1/*` endpoints exposed by `The-Last-Math-Competition-AutoSolver-Dashboard-Server`
 
 ---
 
