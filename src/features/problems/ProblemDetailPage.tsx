@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { ApiError, api } from "../../api/client";
 import { useResource } from "../../api/useResource";
 import { useHashRoute } from "../../app/router";
+import { AgentRunTraceSheet } from "../../components/domain/AgentRunTraceSheet";
 import { MarkdownMath } from "../../components/domain/MarkdownMath";
 import { PrDetailSheet } from "../../components/domain/PrDetailSheet";
 import { ResponsiveTable, TableColumn } from "../../components/domain/ResponsiveTable";
@@ -20,6 +21,7 @@ import type {
   ProblemTaskSummary,
   RejectionSummary,
   SubmissionSummary,
+  UnprovableReportPayload,
 } from "../../types";
 import { TriageDiagnosticsCard } from "./TriageDiagnosticsCard";
 
@@ -37,7 +39,15 @@ export function ProblemDetailPage({ id }: { id: string }) {
 
   const { data, error, initialLoading, isRefreshing, reload } = useResource<ProblemDetailPayload>(`problems/${id}`);
 
+  const shouldFetchUnprovable = Boolean(
+    data && (data.local_status === "unprovable" || Boolean(data.unprovable_category))
+  );
+  const unprovableRes = useResource<UnprovableReportPayload>(
+    shouldFetchUnprovable ? `problems/${id}/unprovable-report` : null
+  );
+
   const [statementMode, setStatementMode] = useState<"rendered" | "raw">("rendered");
+  const [inspectRunId, setInspectRunId] = useState<number | null>(null);
   const [limitInput, setLimitInput] = useState("");
   const [savingLimit, setSavingLimit] = useState(false);
 
@@ -435,6 +445,29 @@ export function ProblemDetailPage({ id }: { id: string }) {
               </CardBody>
             </Card>
 
+            {/* Unprovable Report Card (UNPROVABLE.md) */}
+            {unprovableRes.data ? (
+              <Card>
+                <CardHeader
+                  title={
+                    <span className="inline-flex items-center gap-2">
+                      <span>{t("problemDetail.unprovableTitle")}</span>
+                      {unprovableRes.data.truncated ? (
+                        <span className="rounded border border-[var(--status-warn-fg)]/35 bg-[var(--status-warn-bg)] px-1.5 py-0.5 text-[11px] font-mono-tabular font-medium text-[var(--status-warn-fg)]">
+                          {t("problemDetail.unprovableTruncated")}
+                        </span>
+                      ) : null}
+                    </span>
+                  }
+                  subtitle={<code className="font-mono-tabular text-[11px]">{unprovableRes.data.path}</code>}
+                  actions={<CopyButton value={unprovableRes.data.content} />}
+                />
+                <CardBody>
+                  <MarkdownMath content={unprovableRes.data.content} />
+                </CardBody>
+              </Card>
+            ) : null}
+
             {/* Tabbed Relational Records */}
             <Card className="overflow-hidden">
               <Tabs
@@ -607,7 +640,11 @@ export function ProblemDetailPage({ id }: { id: string }) {
             </Card>
 
             {/* Structured Triage Diagnostics */}
-            <TriageDiagnosticsCard score={data.triage_score} notes={data.triage_notes} />
+            <TriageDiagnosticsCard
+              score={data.triage_score}
+              notes={data.triage_notes}
+              onInspectRun={(runId) => setInspectRunId(runId)}
+            />
 
             {/* Foreign Open PRs Alert Card */}
             {data.foreign_open_prs.length > 0 ? (
@@ -764,6 +801,9 @@ export function ProblemDetailPage({ id }: { id: string }) {
         onClose={() => setQueryParams({ inspect_pr: null })}
         onMutated={reload}
       />
+
+      {/* Triage Agent Run Trace Slide-Over */}
+      <AgentRunTraceSheet runId={inspectRunId} onClose={() => setInspectRunId(null)} />
     </section>
   );
 }
