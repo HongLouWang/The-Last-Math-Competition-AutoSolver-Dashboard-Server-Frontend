@@ -1,17 +1,28 @@
-import { Info, RefreshCw } from "lucide-react";
+import { Download, Info, Plus, RefreshCw } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { ApiError, api } from "../../api/client";
 import { useResource } from "../../api/useResource";
 import { useHashRoute } from "../../app/router";
 import { ResponsiveTable, TableColumn } from "../../components/domain/ResponsiveTable";
 import { StatusBadge } from "../../components/domain/StatusBadge";
 import { Button } from "../../components/ui/Button";
 import { Card, CardBody, CardHeader } from "../../components/ui/Card";
+import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 import { Skeleton } from "../../components/ui/Skeleton";
+import { useToast } from "../../components/ui/ToastProvider";
 import { useI18n } from "../../i18n/I18nContext";
-import type { AccountSummary, AccountsListPayload } from "../../types";
+import {
+  ACCOUNT_PROVIDERS,
+  type AccountSummary,
+  type AccountsImportAmbientPayload,
+  type AccountsListPayload,
+  type AccountsRefreshAllPayload,
+} from "../../types";
 import { AccountDetailSheet } from "./AccountDetailSheet";
+import { AccountOnboardDialog } from "./AccountOnboardDialog";
+import { AccountReadingsList } from "./AccountReadingsList";
 
-const PROVIDERS = ["zcode", "agy", "codex", "github"] as const;
+const PROVIDERS = ACCOUNT_PROVIDERS;
 const ROLES = ["triage", "prover", "reviewer", "sync", "submit"] as const;
 const STATUSES = ["active", "cooldown", "exhausted", "disabled", "needs_reauth"] as const;
 
@@ -48,6 +59,7 @@ function formatUsageLimit(acct: AccountSummary): string {
 
 export function AccountsPage() {
   const { t } = useI18n();
+  const { pushToast } = useToast();
   const { searchParams, setQueryParams } = useHashRoute();
 
   const providerFilter = searchParams.get("provider") || "";
@@ -66,6 +78,10 @@ export function AccountsPage() {
 
   const { data, error, initialLoading, isRefreshing, reload } = useResource<AccountsListPayload>(path);
   const [lastData, setLastData] = useState<AccountsListPayload | null>(null);
+  const [importConfirmOpen, setImportConfirmOpen] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [refreshingAll, setRefreshingAll] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
 
   useEffect(() => {
     if (data) setLastData(data);
@@ -82,6 +98,66 @@ export function AccountsPage() {
   const busyRefreshing = isRefreshing || (initialLoading && Boolean(displayData));
 
   const hasFilters = Boolean(providerFilter || roleFilter || statusFilter);
+
+  async function handleImportAmbient() {
+    if (importing) return;
+    setImporting(true);
+    try {
+      const res = await api<AccountsImportAmbientPayload>("POST", "accounts/import-ambient", {
+        prefix: "ambient",
+        overwrite: true,
+      });
+      setImportConfirmOpen(false);
+      if (res.count > 0) {
+        pushToast({ title: t("toast.accountsImported", { count: res.count }), tone: "ok" });
+      } else {
+        pushToast({ title: t("toast.accountsImportedNone"), tone: "info" });
+      }
+      reload();
+    } catch (err) {
+      const apiErr = err instanceof ApiError ? err : new ApiError(0, "error", String(err));
+      pushToast({
+        title: t("toast.actionFailed"),
+        description: apiErr.detail || apiErr.code,
+        tone: "err",
+      });
+    } finally {
+      setImporting(false);
+    }
+  }
+
+  async function handleRefreshAll() {
+    if (refreshingAll) return;
+    setRefreshingAll(true);
+    try {
+      const res = await api<AccountsRefreshAllPayload>("POST", "accounts/refresh-all", {});
+      if (res.errors.length > 0) {
+        pushToast({
+          title: t("toast.accountsRefreshedAllPartial", {
+            count: res.accounts.length - res.errors.length,
+            errors: res.errors.length,
+          }),
+          description: res.errors.map((e) => `${e.name}: ${e.error}`).join("; "),
+          tone: "warn",
+        });
+      } else {
+        pushToast({
+          title: t("toast.accountsRefreshedAll", { count: res.accounts.length }),
+          tone: "ok",
+        });
+      }
+      reload();
+    } catch (err) {
+      const apiErr = err instanceof ApiError ? err : new ApiError(0, "error", String(err));
+      pushToast({
+        title: t("toast.actionFailed"),
+        description: apiErr.detail || apiErr.code,
+        tone: "err",
+      });
+    } finally {
+      setRefreshingAll(false);
+    }
+  }
 
   const columns = useMemo<TableColumn<AccountSummary>[]>(
     () => [
@@ -148,6 +224,11 @@ export function AccountsPage() {
         render: (acct) => <span>{formatUsageLimit(acct)}</span>,
       },
       {
+        key: "quotaWindows",
+        header: t("accounts.colQuotaWindows"),
+        render: (acct) => <AccountReadingsList readings={acct.readings} compact />,
+      },
+      {
         key: "tokenExpiry",
         header: t("accounts.colTokenExpiry"),
         className: "font-mono-tabular text-[12px] text-[var(--fg-secondary)] whitespace-nowrap",
@@ -180,10 +261,26 @@ export function AccountsPage() {
     <section className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="m-0 text-[20px] leading-7 font-semibold text-[var(--fg-primary)]">{t("accounts.title")}</h1>
-        <Button variant="secondary" size="sm" onClick={reload} disabled={busyRefreshing}>
-          <RefreshCw className={`h-3.5 w-3.5 ${busyRefreshing ? "animate-spin" : ""}`} />
-          {t("telemetry.refresh")}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="primary" size="sm" onClick={() => setAddOpen(true)}>
+            <Plus className="h-3.5 w-3.5" />
+            {t("accounts.addAccount")}
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => setImportConfirmOpen(true)} disabled={importing}>
+            <Download className="h-3.5 w-3.5" />
+            {importing ? t("accounts.importing") : t("accounts.importAmbient")}
+          </Button>
+          {displayData?.mode === "managed" && displayData.accounts.length > 0 ? (
+            <Button variant="secondary" size="sm" onClick={handleRefreshAll} disabled={refreshingAll}>
+              <RefreshCw className={`h-3.5 w-3.5 ${refreshingAll ? "animate-spin" : ""}`} />
+              {refreshingAll ? t("accounts.refreshingAll") : t("accounts.refreshAll")}
+            </Button>
+          ) : null}
+          <Button variant="secondary" size="sm" onClick={reload} disabled={busyRefreshing}>
+            <RefreshCw className={`h-3.5 w-3.5 ${busyRefreshing ? "animate-spin" : ""}`} />
+            {t("telemetry.refresh")}
+          </Button>
+        </div>
       </div>
 
       {/* Filter bar */}
@@ -275,8 +372,19 @@ export function AccountsPage() {
               </span>
             }
           />
-          <CardBody>
+          <CardBody className="flex flex-col gap-3">
             <p className="m-0 text-[13px] text-[var(--fg-secondary)]">{t("accounts.singleModeNotice")}</p>
+            <p className="m-0 text-[12px] text-[var(--fg-muted)]">{t("accounts.singleModeHint")}</p>
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <Button variant="primary" size="sm" onClick={() => setImportConfirmOpen(true)} disabled={importing}>
+                <Download className="h-3.5 w-3.5" />
+                {importing ? t("accounts.importing") : t("accounts.importAmbient")}
+              </Button>
+              <Button variant="secondary" size="sm" onClick={() => setAddOpen(true)}>
+                <Plus className="h-3.5 w-3.5" />
+                {t("accounts.addAccount")}
+              </Button>
+            </div>
           </CardBody>
         </Card>
       ) : displayData ? (
@@ -340,6 +448,10 @@ export function AccountsPage() {
                   </div>
                 </div>
 
+                {acct.readings && acct.readings.length > 0 ? (
+                  <AccountReadingsList readings={acct.readings} compact />
+                ) : null}
+
                 {acct.cooldown_until ? (
                   <div className="text-[12px] font-mono-tabular text-[var(--status-warn-fg)]">
                     {t("accounts.colCooldown")}: {formatTimestamp(acct.cooldown_until)}
@@ -361,6 +473,21 @@ export function AccountsPage() {
         accountName={inspectName}
         onClose={() => setQueryParams({ inspect: null })}
         onMutated={reload}
+      />
+
+      <ConfirmDialog
+        open={importConfirmOpen}
+        onOpenChange={setImportConfirmOpen}
+        title={t("accounts.importConfirmTitle")}
+        description={t("accounts.importConfirmDesc")}
+        busy={importing}
+        onConfirm={handleImportAmbient}
+      />
+
+      <AccountOnboardDialog
+        open={addOpen}
+        onOpenChange={setAddOpen}
+        onSaved={reload}
       />
     </section>
   );

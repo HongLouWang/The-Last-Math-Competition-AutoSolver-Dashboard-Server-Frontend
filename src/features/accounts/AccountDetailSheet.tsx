@@ -1,4 +1,4 @@
-import { RefreshCw, SlidersHorizontal, Trash2 } from "lucide-react";
+import { KeyRound, RefreshCw, SlidersHorizontal, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ApiError, api } from "../../api/client";
 import { useResource } from "../../api/useResource";
@@ -11,6 +11,8 @@ import { useToast } from "../../components/ui/ToastProvider";
 import { useI18n } from "../../i18n/I18nContext";
 import type { AccountDetailPayload } from "../../types";
 import { AccountLimitsDialog } from "./AccountLimitsDialog";
+import { AccountOnboardDialog } from "./AccountOnboardDialog";
+import { AccountReadingsList } from "./AccountReadingsList";
 import { QuotaSnapshotsChart } from "./QuotaSnapshotsChart";
 
 export interface AccountDetailSheetProps {
@@ -46,6 +48,7 @@ export function AccountDetailSheet({ accountName, onClose, onMutated }: AccountD
   const [disableOpen, setDisableOpen] = useState(false);
   const [disableReason, setDisableReason] = useState("");
   const [limitsOpen, setLimitsOpen] = useState(false);
+  const [reauthOpen, setReauthOpen] = useState(false);
   const [removeOpen, setRemoveOpen] = useState(false);
   const [forceRemoveOpen, setForceRemoveOpen] = useState(false);
   const [purgeSandbox, setPurgeSandbox] = useState(false);
@@ -54,6 +57,7 @@ export function AccountDetailSheet({ accountName, onClose, onMutated }: AccountD
     setDisableOpen(false);
     setDisableReason("");
     setLimitsOpen(false);
+    setReauthOpen(false);
     setRemoveOpen(false);
     setForceRemoveOpen(false);
     setPurgeSandbox(false);
@@ -205,6 +209,15 @@ export function AccountDetailSheet({ accountName, onClose, onMutated }: AccountD
               <Button variant="secondary" size="sm" disabled={actionBusy} onClick={handleRefresh}>
                 <RefreshCw className="h-3.5 w-3.5" />
                 {t("accounts.forceRefresh")}
+              </Button>
+              <Button
+                variant={acct.status === "needs_reauth" ? "primary" : "secondary"}
+                size="sm"
+                disabled={actionBusy}
+                onClick={() => setReauthOpen(true)}
+              >
+                <KeyRound className="h-3.5 w-3.5" />
+                {t("accounts.reauth")}
               </Button>
               <Button
                 variant="secondary"
@@ -375,6 +388,43 @@ export function AccountDetailSheet({ accountName, onClose, onMutated }: AccountD
               ) : null}
             </section>
 
+            {/* Current Quota & Local Usage */}
+            <section className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-sidebar)]/50 p-3.5 flex flex-col gap-3">
+              <h3 className="m-0 text-[13px] leading-5 font-semibold text-[var(--fg-primary)]">
+                {t("accounts.currentQuotaTitle")}
+              </h3>
+              <AccountReadingsList readings={acct.readings} />
+              <div className="grid grid-cols-3 gap-3 text-[12px] font-mono-tabular pt-1 border-t border-[var(--border-subtle)]">
+                <div>
+                  <div className="text-[11px] uppercase tracking-[0.04em] text-[var(--fg-muted)]">
+                    {t("accounts.dayTokens")}
+                  </div>
+                  <div className="mt-0.5 text-[var(--fg-primary)]">
+                    {(acct.day_tokens ?? 0).toLocaleString()}
+                    {acct.daily_token_limit != null ? ` / ${acct.daily_token_limit.toLocaleString()}` : ""}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[11px] uppercase tracking-[0.04em] text-[var(--fg-muted)]">
+                    {t("accounts.weekTokens")}
+                  </div>
+                  <div className="mt-0.5 text-[var(--fg-primary)]">
+                    {(acct.week_tokens ?? 0).toLocaleString()}
+                    {acct.weekly_token_limit != null ? ` / ${acct.weekly_token_limit.toLocaleString()}` : ""}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[11px] uppercase tracking-[0.04em] text-[var(--fg-muted)]">
+                    {t("accounts.dayRequests")}
+                  </div>
+                  <div className="mt-0.5 text-[var(--fg-primary)]">
+                    {(acct.day_requests ?? 0).toLocaleString()}
+                    {acct.daily_request_limit != null ? ` / ${acct.daily_request_limit.toLocaleString()}` : ""}
+                  </div>
+                </div>
+              </div>
+            </section>
+
             {/* Quota Snapshots Chart */}
             <section>
               <h3 className="m-0 mb-2 text-[13px] leading-5 font-semibold text-[var(--fg-primary)]">
@@ -479,6 +529,17 @@ export function AccountDetailSheet({ accountName, onClose, onMutated }: AccountD
         account={acct}
         open={limitsOpen}
         onOpenChange={setLimitsOpen}
+        onSaved={() => {
+          reload();
+          onMutated?.();
+        }}
+      />
+
+      {/* Re-authenticate dialog */}
+      <AccountOnboardDialog
+        open={reauthOpen}
+        onOpenChange={setReauthOpen}
+        initialAccount={acct}
         onSaved={() => {
           reload();
           onMutated?.();

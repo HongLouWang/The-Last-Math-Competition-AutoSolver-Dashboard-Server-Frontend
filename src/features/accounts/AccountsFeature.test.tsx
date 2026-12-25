@@ -366,4 +366,198 @@ describe("AccountsPage, AccountDetailSheet, AccountLimitsDialog, and QuotaSnapsh
       screen.getByText("No managed accounts are configured in the database. The control plane is running in single-account fallback mode.")
     ).toBeInTheDocument();
   });
+
+  it("exposes all 7 providers, live quota readings, Import Ambient, and Refresh All", async () => {
+    setToken("t1");
+    window.location.hash = "#/accounts";
+
+    let mode: "single_account" | "managed" = "single_account";
+    let accounts: AccountSummary[] = [];
+    const calls: Array<{ url: string; method: string }> = [];
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      calls.push({ url, method });
+
+      if (url.endsWith("/api/v1/accounts/import-ambient") && method === "POST") {
+        mode = "managed";
+        accounts = [
+          makeAccount({ name: "ambient-zcode", provider: "zcode" }),
+          makeAccount({
+            id: "33333333-3333-3333-3333-333333333333",
+            name: "ambient-claudecode",
+            provider: "claudecode",
+            readings: [{ window: "5h", remaining: 0.62, reset_at: null }],
+          }),
+        ];
+        return new Response(JSON.stringify({ mode: "managed", imported: accounts, count: 2 }), { status: 200 });
+      }
+      if (url.endsWith("/api/v1/accounts/refresh-all") && method === "POST") {
+        accounts = accounts.map((a) => ({
+          ...a,
+          readings: [{ window: "5h", remaining: 0.91, reset_at: null }],
+        }));
+        return new Response(JSON.stringify({ accounts, refreshed_count: 2, errors: [] }), { status: 200 });
+      }
+      if (url.includes("/api/v1/accounts")) {
+        return new Response(JSON.stringify({ mode, accounts }), { status: 200 });
+      }
+      return new Response(JSON.stringify({}), { status: 404 });
+    });
+
+    renderAccountsPage();
+
+    await waitFor(() => expect(screen.getByText("Single-Account Mode")).toBeInTheDocument());
+
+    const providerSelect = screen.getByLabelText("Provider");
+    for (const p of ["zcode", "agy", "codex", "opencode", "mcode", "claudecode", "github"]) {
+      expect(within(providerSelect).getByRole("option", { name: p })).toBeInTheDocument();
+    }
+
+    // Trigger Import Ambient from single-account fallback card
+    fireEvent.click(screen.getAllByRole("button", { name: "Import Ambient Accounts" })[0]);
+    const confirmDialog = await screen.findByRole("alertdialog");
+    fireEvent.click(within(confirmDialog).getByRole("button", { name: "Confirm" }));
+
+    await waitFor(() => expect(screen.getAllByText("ambient-claudecode").length).toBeGreaterThan(0));
+    expect(screen.getAllByText("85%").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("62%").length).toBeGreaterThan(0);
+
+    // Trigger Refresh All
+    fireEvent.click(screen.getByRole("button", { name: "Refresh All" }));
+    await waitFor(() =>
+      expect(calls.some((c) => c.url.endsWith("/api/v1/accounts/refresh-all") && c.method === "POST")).toBe(true)
+    );
+    await waitFor(() => expect(screen.getAllByText("91%").length).toBeGreaterThan(0));
+  });
+
+  it("supports direct API-key creation, headless OAuth login flow, and detail Re-authenticate", async () => {
+    setToken("t1");
+    window.location.hash = "#/accounts";
+
+    let accounts: AccountSummary[] = [
+      makeAccount({ name: "agy-old", provider: "agy", status: "needs_reauth", readings: [] }),
+    ];
+    let loginState: "running" | "succeeded" = "running";
+    const calls: Array<{ url: string; method: string; body: Record<string, unknown> | null }> = [];
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      const body = typeof init?.body === "string" ? (JSON.parse(init.body) as Record<string, unknown>) : null;
+      calls.push({ url, method, body });
+
+      if (url.endsWith("/api/v1/accounts") && method === "POST") {
+        const created = makeAccount({ name: String(body?.name ?? "gh-1"), provider: String(body?.provider ?? "github") });
+        accounts = [...accounts, created];
+        return new Response(JSON.stringify({ account: created }), { status: 200 });
+      }
+      if (url.endsWith("/api/v1/accounts/login/start") && method === "POST") {
+        loginState = "running";
+        return new Response(
+          JSON.stringify({
+            session_id: "sess1234abcd",
+            provider: body?.provider ?? "agy",
+            account_name: body?.name ?? "agy-old",
+            state: "running",
+            auth_url: "https://accounts.google.com/o/oauth2/auth?client=1",
+            user_code: "WXYZ-9876",
+            awaiting_input: true,
+            output: "Open https://accounts.google.com/o/oauth2/auth?client=1",
+            error: null,
+            account: null,
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.endsWith("/api/v1/accounts/login/sess1234abcd/input") && method === "POST") {
+        loginState = "succeeded";
+        accounts = accounts.map((a) => (a.name === "agy-old" ? { ...a, status: "active" } : a));
+        return new Response(
+          JSON.stringify({
+            session_id: "sess1234abcd",
+            provider: "agy",
+            account_name: "agy-old",
+            state: loginState,
+            auth_url: "https://accounts.google.com/o/oauth2/auth?client=1",
+            user_code: "WXYZ-9876",
+            awaiting_input: false,
+            output: "Login succeeded",
+            error: null,
+            account: accounts[0],
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.endsWith("/api/v1/accounts/agy-old") && method === "GET") {
+        return new Response(
+          JSON.stringify({
+            account: accounts[0],
+            snapshots: [],
+            pinned_tasks: 0,
+            recent_events: [],
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.includes("/api/v1/accounts")) {
+        return new Response(JSON.stringify({ mode: "managed", accounts }), { status: 200 });
+      }
+      return new Response(JSON.stringify({}), { status: 404 });
+    });
+
+    renderAccountsPage();
+    await waitFor(() => expect(screen.getAllByText("agy-old").length).toBeGreaterThan(0));
+
+    // 1. Direct GitHub account creation
+    fireEvent.click(screen.getByRole("button", { name: "Add Account" }));
+    const addDialog = await screen.findByRole("dialog", { name: "Add Managed Account" });
+    fireEvent.change(within(addDialog).getByLabelText("Account Name"), { target: { value: "gh-submit" } });
+    fireEvent.change(within(addDialog).getByLabelText("Provider"), { target: { value: "github" } });
+    fireEvent.change(within(addDialog).getByLabelText("GitHub Personal Access Token"), {
+      target: { value: "ghp_pat_test" },
+    });
+    fireEvent.change(within(addDialog).getByLabelText("GitHub ID"), { target: { value: "alice" } });
+    fireEvent.click(within(addDialog).getByRole("button", { name: "Save Account" }));
+
+    await waitFor(() =>
+      expect(
+        calls.some(
+          (c) =>
+            c.url.endsWith("/api/v1/accounts") &&
+            c.method === "POST" &&
+            c.body?.name === "gh-submit" &&
+            c.body?.provider === "github"
+        )
+      ).toBe(true)
+    );
+
+    // 2. Detail sheet -> Re-authenticate via headless OAuth flow
+    fireEvent.click(screen.getAllByRole("button", { name: "Details" })[0]);
+    await waitFor(() => expect(screen.getByText("Account agy-old")).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: "Re-authenticate" }));
+
+    const reauthDialog = await screen.findByRole("dialog", { name: /Re-authenticate Account — agy-old/ });
+    fireEvent.click(within(reauthDialog).getByRole("button", { name: "Start Headless Login" }));
+
+    await waitFor(() => expect(within(reauthDialog).getByText("WXYZ-9876")).toBeInTheDocument());
+    expect(within(reauthDialog).getByText("https://accounts.google.com/o/oauth2/auth?client=1")).toBeInTheDocument();
+
+    fireEvent.change(within(reauthDialog).getByPlaceholderText("Paste authorization code…"), {
+      target: { value: "oauth-code-99" },
+    });
+    fireEvent.click(within(reauthDialog).getByRole("button", { name: "Submit Code" }));
+
+    await waitFor(() =>
+      expect(
+        calls.some(
+          (c) =>
+            c.url.endsWith("/api/v1/accounts/login/sess1234abcd/input") &&
+            c.method === "POST" &&
+            c.body?.text === "oauth-code-99"
+        )
+      ).toBe(true)
+    );
+  });
 });

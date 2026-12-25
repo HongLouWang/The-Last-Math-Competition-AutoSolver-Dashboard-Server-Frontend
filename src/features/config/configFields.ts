@@ -26,7 +26,9 @@ export interface DomainGroupDef {
   fields: FieldDef[];
 }
 
-const CLI_OPTIONS = ["zcode", "agy", "codex"];
+import { AGENT_CLI_IDS } from "../../types";
+
+const CLI_OPTIONS = [...AGENT_CLI_IDS];
 const SELECTION_POLICY_OPTIONS = ["earliest_reset_balanced", "most_headroom", "priority_drain"];
 
 export const DOMAIN_GROUPS: DomainGroupDef[] = [

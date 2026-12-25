@@ -6,9 +6,9 @@ import { Button } from "../../components/ui/Button";
 import { Card, CardBody } from "../../components/ui/Card";
 import { Skeleton } from "../../components/ui/Skeleton";
 import { useI18n } from "../../i18n/I18nContext";
-import type { CtxSearchHit, CtxSearchPayload } from "../../types";
+import { AGENT_CLI_IDS, type CtxSearchHit, type CtxSearchPayload } from "../../types";
 
-const AGENT_OPTIONS = ["zcode", "agy", "codex"] as const;
+const AGENT_OPTIONS = AGENT_CLI_IDS;
 const KIND_OPTIONS = ["thinking", "text", "tool_call", "tool_result"] as const;
 
 /**

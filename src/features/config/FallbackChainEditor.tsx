@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { Button } from "../../components/ui/Button";
 import { useI18n } from "../../i18n/I18nContext";
-import type { RoleFallbackSpec } from "../../types";
+import { AGENT_CLI_IDS, type RoleFallbackSpec } from "../../types";
 
 export interface FallbackChainEditorProps {
   label: string;
@@ -10,7 +10,7 @@ export interface FallbackChainEditorProps {
   onChange: (next: RoleFallbackSpec[]) => void;
 }
 
-const CLI_OPTIONS: Array<RoleFallbackSpec["cli"]> = ["zcode", "agy", "codex"];
+const CLI_OPTIONS: Array<RoleFallbackSpec["cli"]> = [...AGENT_CLI_IDS];
 
 function normalizeOptional(raw: string): string | null {
   const trimmed = raw.trim();

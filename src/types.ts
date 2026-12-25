@@ -311,8 +311,22 @@ export interface EventsListPayload {
   next_after_id: number;
 }
 
+export const AGENT_CLI_IDS = ["zcode", "agy", "codex", "opencode", "mcode", "claudecode"] as const;
+export type AgentCliId = (typeof AGENT_CLI_IDS)[number];
+
+export const ACCOUNT_PROVIDERS = [
+  "zcode",
+  "agy",
+  "codex",
+  "opencode",
+  "mcode",
+  "claudecode",
+  "github",
+] as const;
+export type AccountProviderId = (typeof ACCOUNT_PROVIDERS)[number];
+
 export interface RoleFallbackSpec {
-  cli: "zcode" | "agy" | "codex";
+  cli: AgentCliId;
   model: string;
   reasoning_level?: string | null;
   effort?: string | null;
@@ -374,6 +388,31 @@ export interface AccountDetailPayload {
 export interface AccountsListPayload {
   mode: "single_account" | "managed";
   accounts: AccountSummary[];
+}
+
+export interface AccountsImportAmbientPayload {
+  mode: "single_account" | "managed";
+  imported: AccountSummary[];
+  count: number;
+}
+
+export interface AccountsRefreshAllPayload {
+  accounts: AccountSummary[];
+  refreshed_count: number;
+  errors: Array<{ name: string; error: string }>;
+}
+
+export interface AccountLoginSessionPayload {
+  session_id: string;
+  provider: AccountProviderId;
+  account_name: string;
+  state: "running" | "succeeded" | "failed" | "cancelled" | "timed_out";
+  auth_url: string | null;
+  user_code: string | null;
+  awaiting_input: boolean;
+  output: string;
+  error: string | null;
+  account: AccountSummary | null;
 }
 
 export type ArtifactKind = "pdf" | "lean" | "latex" | "markdown" | "json" | "text";
