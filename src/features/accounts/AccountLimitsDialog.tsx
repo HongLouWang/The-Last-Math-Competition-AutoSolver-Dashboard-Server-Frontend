@@ -1,0 +1,271 @@
+import * as Dialog from "@radix-ui/react-dialog";
+import { X } from "lucide-react";
+import { FormEvent, useEffect, useState } from "react";
+import { ApiError, api } from "../../api/client";
+import { Button } from "../../components/ui/Button";
+import { useToast } from "../../components/ui/ToastProvider";
+import { useI18n } from "../../i18n/I18nContext";
+import type { AccountSummary } from "../../types";
+
+const ACCOUNT_ROLES = ["triage", "prover", "reviewer", "sync", "submit"] as const;
+
+export interface AccountLimitsDialogProps {
+  account: AccountSummary | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSaved: () => void;
+}
+
+function numToString(val: number | null | undefined): string {
+  return val === null || val === undefined ? "" : String(val);
+}
+
+function parseOptionalFloat(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (trimmed === "") return null;
+  const n = Number(trimmed);
+  return Number.isFinite(n) ? n : null;
+}
+
+function parseOptionalInt(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (trimmed === "") return null;
+  const n = Number(trimmed);
+  return Number.isFinite(n) ? Math.trunc(n) : null;
+}
+
+export function AccountLimitsDialog({ account, open, onOpenChange, onSaved }: AccountLimitsDialogProps) {
+  const { t } = useI18n();
+  const { pushToast } = useToast();
+
+  const [roles, setRoles] = useState<string[]>([]);
+  const [priority, setPriority] = useState("0");
+  const [maxConcurrent, setMaxConcurrent] = useState("1");
+  const [weeklyMin, setWeeklyMin] = useState("");
+  const [fiveHourMin, setFiveHourMin] = useState("");
+  const [dailyTokenLimit, setDailyTokenLimit] = useState("");
+  const [weeklyTokenLimit, setWeeklyTokenLimit] = useState("");
+  const [dailyRequestLimit, setDailyRequestLimit] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!open || !account) return;
+    setRoles([...account.roles]);
+    setPriority(String(account.priority));
+    setMaxConcurrent(String(account.max_concurrent));
+    setWeeklyMin(numToString(account.weekly_min));
+    setFiveHourMin(numToString(account.five_hour_min));
+    setDailyTokenLimit(numToString(account.daily_token_limit));
+    setWeeklyTokenLimit(numToString(account.weekly_token_limit));
+    setDailyRequestLimit(numToString(account.daily_request_limit));
+  }, [open, account]);
+
+  function toggleRole(role: string) {
+    setRoles((prev) => (prev.includes(role) ? prev.filter((r) => r !== role) : [...prev, role]));
+  }
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (!account || saving) return;
+
+    const parsedPriority = parseOptionalInt(priority);
+    const parsedMaxConcurrent = parseOptionalInt(maxConcurrent);
+
+    const payload = {
+      roles,
+      priority: parsedPriority !== null && parsedPriority >= 0 ? parsedPriority : account.priority,
+      max_concurrent:
+        parsedMaxConcurrent !== null && parsedMaxConcurrent >= 0 ? parsedMaxConcurrent : account.max_concurrent,
+      weekly_min: parseOptionalFloat(weeklyMin),
+      five_hour_min: parseOptionalFloat(fiveHourMin),
+      daily_token_limit: parseOptionalInt(dailyTokenLimit),
+      weekly_token_limit: parseOptionalInt(weeklyTokenLimit),
+      daily_request_limit: parseOptionalInt(dailyRequestLimit),
+    };
+
+    setSaving(true);
+    try {
+      await api("PUT", `accounts/${encodeURIComponent(account.name)}/limits`, payload);
+      pushToast({
+        title: t("toast.accountLimitsSaved", { name: account.name }),
+        tone: "ok",
+      });
+      onOpenChange(false);
+      onSaved();
+    } catch (err: unknown) {
+      const apiErr = err instanceof ApiError ? err : new ApiError(0, "error", String(err));
+      pushToast({
+        title: t("toast.actionFailed"),
+        description: apiErr.detail || apiErr.code,
+        tone: "err",
+      });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const inputClass =
+    "h-8 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 text-[13px] font-mono-tabular text-[var(--fg-primary)] placeholder:text-[var(--fg-muted)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent-info)]";
+
+  return (
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-[var(--bg-overlay)]" />
+        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5 shadow-xl focus:outline-none max-h-[90vh] overflow-y-auto">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <Dialog.Title className="m-0 text-[15px] leading-5 font-semibold text-[var(--fg-primary)]">
+                {t("accounts.limitsTitle", { name: account?.name ?? "" })}
+              </Dialog.Title>
+              <Dialog.Description className="m-0 mt-1 text-[12px] leading-4 text-[var(--fg-secondary)]">
+                {t("accounts.limitsBlankHint")}
+              </Dialog.Description>
+            </div>
+            <Dialog.Close
+              aria-label={t("common.close")}
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--fg-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--fg-primary)] cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </Dialog.Close>
+          </div>
+
+          <form onSubmit={handleSubmit} className="mt-4 flex flex-col gap-3.5">
+            <fieldset className="m-0 border-0 p-0">
+              <legend className="mb-1.5 text-[12px] font-medium text-[var(--fg-secondary)]">
+                {t("accounts.fieldRoles")}
+              </legend>
+              <div className="flex flex-wrap gap-2">
+                {ACCOUNT_ROLES.map((role) => {
+                  const checked = roles.includes(role);
+                  return (
+                    <label
+                      key={role}
+                      className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-sidebar)]/60 px-2.5 py-1 text-[12px] font-mono-tabular text-[var(--fg-primary)] cursor-pointer"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        disabled={saving}
+                        onChange={() => toggleRole(role)}
+                        className="accent-[var(--accent-primary)]"
+                      />
+                      <span>{role}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)]">
+                <span>{t("accounts.fieldPriority")}</span>
+                <input
+                  type="number"
+                  min={0}
+                  step={1}
+                  required
+                  disabled={saving}
+                  value={priority}
+                  onChange={(e) => setPriority(e.target.value)}
+                  className={inputClass}
+                />
+              </label>
+
+              <label className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)]">
+                <span>{t("accounts.fieldMaxConcurrent")}</span>
+                <input
+                  type="number"
+                  min={0}
+                  step={1}
+                  required
+                  disabled={saving}
+                  value={maxConcurrent}
+                  onChange={(e) => setMaxConcurrent(e.target.value)}
+                  className={inputClass}
+                />
+              </label>
+
+              <label className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)]">
+                <span>{t("accounts.fieldWeeklyFloor")}</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={1}
+                  step={0.01}
+                  disabled={saving}
+                  value={weeklyMin}
+                  onChange={(e) => setWeeklyMin(e.target.value)}
+                  className={inputClass}
+                />
+              </label>
+
+              <label className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)]">
+                <span>{t("accounts.fieldFiveHourFloor")}</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={1}
+                  step={0.01}
+                  disabled={saving}
+                  value={fiveHourMin}
+                  onChange={(e) => setFiveHourMin(e.target.value)}
+                  className={inputClass}
+                />
+              </label>
+
+              <label className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)]">
+                <span>{t("accounts.fieldDailyTokenLimit")}</span>
+                <input
+                  type="number"
+                  min={0}
+                  step={1}
+                  disabled={saving}
+                  value={dailyTokenLimit}
+                  onChange={(e) => setDailyTokenLimit(e.target.value)}
+                  className={inputClass}
+                />
+              </label>
+
+              <label className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)]">
+                <span>{t("accounts.fieldWeeklyTokenLimit")}</span>
+                <input
+                  type="number"
+                  min={0}
+                  step={1}
+                  disabled={saving}
+                  value={weeklyTokenLimit}
+                  onChange={(e) => setWeeklyTokenLimit(e.target.value)}
+                  className={inputClass}
+                />
+              </label>
+
+              <label className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)] sm:col-span-2">
+                <span>{t("accounts.fieldDailyRequestLimit")}</span>
+                <input
+                  type="number"
+                  min={0}
+                  step={1}
+                  disabled={saving}
+                  value={dailyRequestLimit}
+                  onChange={(e) => setDailyRequestLimit(e.target.value)}
+                  className={inputClass}
+                />
+              </label>
+            </div>
+
+            <div className="mt-2 flex items-center justify-end gap-2">
+              <Dialog.Close asChild>
+                <Button variant="secondary" disabled={saving}>
+                  {t("common.cancel")}
+                </Button>
+              </Dialog.Close>
+              <Button type="submit" variant="primary" disabled={saving}>
+                {saving ? t("common.saving") : t("common.save")}
+              </Button>
+            </div>
+          </form>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
