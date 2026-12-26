@@ -73,3 +73,7 @@ curl -fsS http://127.0.0.1:8012/frontend-healthz
 - **三态主题（`tlmc.theme`）**：通过侧边栏 / AuthGate 切换器支持深色碳黑（Dark Carbon，默认）、浅色学术纸张（Light Academic Paper）与跟随系统（`prefers-color-scheme`），持久化于 `localStorage` 的 `tlmc.theme` 并在 `index.html` 首帧绘制前初始化。
 - **双语界面（`tlmc.locale`）**：内置英文（`en`，默认）与简体中文（`zh`）切换，持久化于 `localStorage` 的 `tlmc.locale`，同时保留规范的技术枚举名与点分配置路径。
 - **零外部 CDN 自托管资源**：无衬线字体（`Geist Variable`）、等宽字体（`JetBrains Mono Variable`）与数学公式排版（`KaTeX`）字体和样式均由 Vite 本地打包至 `dist/assets/*.woff2`，零外部 CDN 请求。
+
+## 开源协议
+
+本项目基于 [GNU General Public License v3.0 (GPL-3.0)](./LICENSE) 协议开源。

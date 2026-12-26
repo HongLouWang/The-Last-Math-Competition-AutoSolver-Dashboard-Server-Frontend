@@ -82,3 +82,7 @@ Runtime environment variables (injected into `/config.js` and Nginx at container
 - **Zero-CDN Self-Hosted Assets**: UI sans (`Geist Variable`), monospace (`JetBrains Mono Variable`), and math
   typesetting (`KaTeX`) fonts and stylesheets are bundled locally by Vite into `dist/assets/*.woff2` with zero
   external CDN requests.
+
+## License
+
+This project is licensed under the [GNU General Public License v3.0 (GPL-3.0)](./LICENSE).

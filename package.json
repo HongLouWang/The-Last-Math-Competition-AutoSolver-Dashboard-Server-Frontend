@@ -2,6 +2,7 @@
   "name": "tlmc-autosolver-dashboard-frontend",
   "version": "0.1.0",
   "description": "React + TypeScript + Vite web dashboard frontend for TLMC AutoSolver",
+  "license": "GPL-3.0-only",
   "private": true,
   "type": "module",
   "homepage": "https://github.com/HongLouWang/The-Last-Math-Competition-AutoSolver-Dashboard-Server-Frontend#readme",
