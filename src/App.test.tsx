@@ -59,7 +59,7 @@ describe("App shell", () => {
     expect(screen.getByRole("button", { name: "Log out" })).toBeInTheDocument();
   });
 
-  it("Global Telemetry Bar displays DRY RUN badge, switches pause=drain directly, and guards pause=stop behind a confirmation dialog", async () => {
+  it("Global Telemetry Bar displays DRY RUN badge, toggles Drain, guards Pause AutoSolver behind confirmation, shows paused banner, and resumes on click", async () => {
     setToken("valid-tok");
     let currentPause: "none" | "drain" | "stop" = "none";
     const pauseCalls: Array<{ level: string }> = [];
@@ -108,19 +108,28 @@ describe("App shell", () => {
     render(<App />);
     await waitFor(() => expect(screen.getByText("DRY RUN")).toBeInTheDocument());
 
-    // Direct pause=drain does not open a confirmation dialog
-    const drainButtons = screen.getAllByRole("button", { name: "drain" });
-    fireEvent.click(drainButtons[0]);
+    // Direct pause=drain does not open a confirmation dialog and shows drain banner
+    fireEvent.click(screen.getByRole("button", { name: "Drain" }));
     await waitFor(() => expect(pauseCalls).toEqual([{ level: "drain" }]));
+    await waitFor(() => expect(screen.getByText(/AutoSolver is draining/i)).toBeInTheDocument());
 
-    // pause=stop opens ConfirmDialog and does NOT POST until confirmed
-    const stopButtons = screen.getAllByRole("button", { name: "stop" });
-    fireEvent.click(stopButtons[0]);
+    // Pause Now from drain banner opens ConfirmDialog and does NOT POST until confirmed
+    fireEvent.click(screen.getByRole("button", { name: "Pause Now" }));
     await waitFor(() => expect(screen.getByText("Confirm Emergency Stop")).toBeInTheDocument());
     expect(pauseCalls).toHaveLength(1);
 
     fireEvent.click(screen.getByRole("button", { name: "Confirm Stop" }));
     await waitFor(() => expect(pauseCalls).toEqual([{ level: "drain" }, { level: "stop" }]));
+    await waitFor(() => expect(screen.getByText(/AutoSolver is paused/i)).toBeInTheDocument());
+
+    // Clicking Resume AutoSolver clears pause directly to "none" and hides the banner
+    const resumeButtons = screen.getAllByRole("button", { name: "Resume AutoSolver" });
+    fireEvent.click(resumeButtons[0]);
+    await waitFor(() =>
+      expect(pauseCalls).toEqual([{ level: "drain" }, { level: "stop" }, { level: "none" }])
+    );
+    await waitFor(() => expect(screen.queryByText(/AutoSolver is paused/i)).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "Pause AutoSolver" })).toBeInTheDocument();
   });
 
   it("retains rendered status snapshot and shows amber degraded banner when a subsequent status poll returns 504", async () => {

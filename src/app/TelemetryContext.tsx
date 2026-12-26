@@ -64,8 +64,14 @@ export function TelemetryProvider({ children }: { children: ReactNode }) {
       setPauseBusy(true);
       try {
         await api("POST", "pause", { level });
+        const toastTitle =
+          level === "none"
+            ? t("toast.pauseResumed")
+            : level === "drain"
+              ? t("toast.pauseDraining")
+              : t("toast.pauseStopped");
         pushToast({
-          title: t("toast.pauseUpdated", { level }),
+          title: toastTitle,
           tone: level === "stop" ? "warn" : "ok",
         });
         status.reload();

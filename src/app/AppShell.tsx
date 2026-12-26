@@ -21,6 +21,8 @@ import {
   Server,
   Settings,
   Sun,
+  Timer,
+  TimerOff,
   Users,
   X,
 } from "lucide-react";
@@ -29,7 +31,7 @@ import { logout } from "../api/client";
 import { Button } from "../components/ui/Button";
 import { MessageKey, useI18n } from "../i18n/I18nContext";
 import type { ThemeMode } from "../types";
-import { PauseLevel, useTelemetry } from "./TelemetryContext";
+import { useTelemetry } from "./TelemetryContext";
 import { useTheme } from "./ThemeContext";
 
 const SIDEBAR_STORAGE_KEY = "tlmc.sidebar";
@@ -57,8 +59,6 @@ const CONTROL_NAV: NavItemDef[] = [
   { hash: "#/system", pathname: "/system", labelKey: "nav.system", icon: Server },
   { hash: "#/config", pathname: "/config", labelKey: "nav.config", icon: Settings },
 ];
-
-const PAUSE_LEVELS: PauseLevel[] = ["none", "drain", "stop"];
 
 function readSidebarCollapsed(): boolean {
   try {
@@ -142,6 +142,8 @@ export function AppShell({ pathname, children }: AppShellProps) {
   const configPause = status.data?.config_pause ?? "-";
   const redisPause = status.data?.redis_pause ?? "-";
   const pauseDiverged = Boolean(status.data && configPause !== redisPause);
+  const isPaused = effectivePause === "stop" || effectivePause === "drain";
+  const isConfigLocked = Boolean(status.data && configPause !== "none" && redisPause === "none");
   const pauseTooltip = status.data
     ? t("telemetry.pauseTooltip", {
         effective: status.data.effective_pause,
@@ -500,48 +502,64 @@ export function AppShell({ pathname, children }: AppShellProps) {
                 )
               ) : null}
 
-              {/* Actionable Pause Switcher */}
+              {/* Global AutoSolver Pause / Resume Control + Drain Option */}
               <div
                 role="group"
                 aria-label={t("telemetry.pause")}
                 title={pauseTooltip}
-                className="inline-flex items-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-0.5"
+                className="inline-flex items-center overflow-hidden rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)]"
               >
-                <span className="hidden lg:inline-flex items-center gap-1 px-1.5 text-[11px] font-medium text-[var(--fg-muted)]">
-                  {t("telemetry.pause")}
+                {isPaused ? (
+                  <button
+                    type="button"
+                    disabled={pauseBusy || isConfigLocked}
+                    onClick={() => requestPauseChange("none")}
+                    title={
+                      isConfigLocked
+                        ? t("telemetry.pauseConfigLockedHint", { config: configPause })
+                        : pauseTooltip
+                    }
+                    className="inline-flex h-7 items-center gap-1.5 bg-[var(--status-ok-bg)] px-2.5 text-[12px] font-medium text-[var(--status-ok-fg)] transition-colors hover:opacity-90 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <Play className="h-3.5 w-3.5 fill-current" />
+                    <span>{t("telemetry.resumeAutoSolver")}</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={pauseBusy}
+                    onClick={() => requestPauseChange("stop")}
+                    title={pauseTooltip}
+                    className="inline-flex h-7 items-center gap-1.5 bg-[var(--status-err-bg)] px-2.5 text-[12px] font-medium text-[var(--status-err-fg)] transition-colors hover:opacity-90 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <Pause className="h-3.5 w-3.5" />
+                    <span>{t("telemetry.pauseAutoSolver")}</span>
+                  </button>
+                )}
+
+                <span aria-hidden="true" className="h-4 w-px bg-[var(--border-subtle)]" />
+
+                <button
+                  type="button"
+                  disabled={pauseBusy}
+                  aria-pressed={effectivePause === "drain"}
+                  title={t("telemetry.drainHint")}
+                  onClick={() => requestPauseChange(effectivePause === "drain" ? "none" : "drain")}
+                  className={[
+                    "inline-flex h-7 items-center gap-1 px-2 text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed",
+                    effectivePause === "drain"
+                      ? "bg-[var(--status-warn-bg)] text-[var(--status-warn-fg)]"
+                      : "text-[var(--fg-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--fg-primary)]",
+                  ].join(" ")}
+                >
+                  <span>{t("telemetry.drainMode")}</span>
                   {pauseDiverged ? (
                     <span
                       aria-hidden="true"
                       className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--status-warn-fg)]"
                     />
                   ) : null}
-                </span>
-                {PAUSE_LEVELS.map((lvl) => {
-                  const isActive = effectivePause === lvl;
-                  const activeTone =
-                    lvl === "none"
-                      ? "bg-[var(--status-ok-bg)] text-[var(--status-ok-fg)]"
-                      : lvl === "drain"
-                        ? "bg-[var(--status-warn-bg)] text-[var(--status-warn-fg)]"
-                        : "bg-[var(--status-err-bg)] text-[var(--status-err-fg)]";
-                  return (
-                    <button
-                      key={lvl}
-                      type="button"
-                      disabled={pauseBusy}
-                      aria-pressed={isActive}
-                      onClick={() => requestPauseChange(lvl)}
-                      className={[
-                        "font-mono-tabular rounded px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-50",
-                        isActive
-                          ? activeTone
-                          : "text-[var(--fg-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--fg-primary)]",
-                      ].join(" ")}
-                    >
-                      {lvl}
-                    </button>
-                  );
-                })}
+                </button>
               </div>
 
               {/* PG · Redis Health Indicator */}
@@ -584,7 +602,7 @@ export function AppShell({ pathname, children }: AppShellProps) {
                 title={autoPoll ? t("telemetry.autoPollOn") : t("telemetry.autoPollOff")}
                 className="hidden sm:inline-flex h-7 w-7 items-center justify-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--fg-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--fg-primary)] cursor-pointer"
               >
-                {autoPoll ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                {autoPoll ? <Timer className="h-3.5 w-3.5" /> : <TimerOff className="h-3.5 w-3.5" />}
               </button>
 
               <Button
@@ -601,6 +619,63 @@ export function AppShell({ pathname, children }: AppShellProps) {
               </Button>
             </div>
           </header>
+
+          {/* Global AutoSolver Paused / Draining Banner */}
+          {effectivePause === "stop" || effectivePause === "drain" ? (
+            <div
+              role={effectivePause === "stop" ? "alert" : "status"}
+              className={[
+                "flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 text-[12px]",
+                effectivePause === "stop"
+                  ? "border-[var(--status-err-fg)]/35 bg-[var(--status-err-bg)] text-[var(--status-err-fg)]"
+                  : "border-[var(--status-warn-fg)]/35 bg-[var(--status-warn-bg)] text-[var(--status-warn-fg)]",
+              ].join(" ")}
+            >
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <Pause className="h-4 w-4 shrink-0" />
+                <span className="font-medium">
+                  {effectivePause === "stop"
+                    ? t("telemetry.pauseStopBanner")
+                    : t("telemetry.pauseDrainBanner")}
+                </span>
+                {configPause !== "none" && status.data ? (
+                  <span className="text-[11px] opacity-90">
+                    {t("telemetry.pauseConfigLockedHint", { config: configPause })}
+                  </span>
+                ) : null}
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                {configPause !== "none" && status.data ? (
+                  <a
+                    href="#/config"
+                    className="inline-flex h-7 items-center rounded-md border border-current/35 px-2.5 text-[12px] font-medium hover:bg-black/5 dark:hover:bg-white/10"
+                  >
+                    {t("telemetry.openConfig")}
+                  </a>
+                ) : null}
+                {effectivePause === "drain" ? (
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    disabled={pauseBusy}
+                    onClick={() => requestPauseChange("stop")}
+                  >
+                    <Pause className="h-3.5 w-3.5" />
+                    <span>{t("telemetry.stopNow")}</span>
+                  </Button>
+                ) : null}
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={pauseBusy || isConfigLocked}
+                  onClick={() => requestPauseChange("none")}
+                >
+                  <Play className="h-3.5 w-3.5 fill-current" />
+                  <span>{t("telemetry.resumeAutoSolver")}</span>
+                </Button>
+              </div>
+            </div>
+          ) : null}
 
           {/* Conditional Amber Degraded Channel Strip */}
           {isDegraded ? (
