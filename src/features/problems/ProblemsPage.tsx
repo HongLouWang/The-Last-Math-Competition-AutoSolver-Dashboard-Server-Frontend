@@ -57,6 +57,8 @@ export function ProblemsPage() {
 
   const localStatus = searchParams.get("local_status") || "";
   const upstreamStatus = searchParams.get("upstream_status") || "";
+  const rawTriaged = searchParams.get("triaged") || "";
+  const triaged = rawTriaged === "true" || rawTriaged === "false" ? rawTriaged : "";
   const minTriage = searchParams.get("min_triage") || "";
   const maxTriage = searchParams.get("max_triage") || "";
   const urlQ = searchParams.get("q") || "";
@@ -85,11 +87,12 @@ export function ProblemsPage() {
     params.set("offset", String(offset));
     if (localStatus) params.set("local_status", localStatus);
     if (upstreamStatus) params.set("upstream_status", upstreamStatus);
+    if (triaged) params.set("triaged", triaged);
     if (minTriage) params.set("min_triage", minTriage);
     if (maxTriage) params.set("max_triage", maxTriage);
     if (urlQ) params.set("q", urlQ);
     return `problems?${params.toString()}`;
-  }, [localStatus, upstreamStatus, minTriage, maxTriage, urlQ, offset]);
+  }, [localStatus, upstreamStatus, triaged, minTriage, maxTriage, urlQ, offset]);
 
   const { data, error, initialLoading, isRefreshing, reload } = useResource<Paged<ProblemListItem>>(path);
   const [lastData, setLastData] = useState<Paged<ProblemListItem> | null>(null);
@@ -101,13 +104,16 @@ export function ProblemsPage() {
   const displayData = data ?? lastData;
   const showSkeleton = initialLoading && !displayData;
   const busyRefreshing = isRefreshing || (initialLoading && Boolean(displayData));
-  const hasActiveFilters = Boolean(localStatus || upstreamStatus || minTriage || maxTriage || urlQ || searchInput.trim());
+  const hasActiveFilters = Boolean(
+    localStatus || upstreamStatus || triaged || minTriage || maxTriage || urlQ || searchInput.trim()
+  );
 
   function resetFilters() {
     setSearchInput("");
     setQueryParams({
       local_status: null,
       upstream_status: null,
+      triaged: null,
       min_triage: null,
       max_triage: null,
       q: null,
@@ -311,6 +317,17 @@ export function ProblemsPage() {
           <option value="open">open</option>
           <option value="proven">proven</option>
           <option value="disproven">disproven</option>
+        </select>
+
+        <select
+          aria-label={t("problems.filterTriaged")}
+          value={triaged}
+          onChange={(e) => setQueryParams({ triaged: e.target.value || null, offset: null })}
+          className="h-8 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-[13px] leading-[18px] text-[var(--fg-primary)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent-info)]"
+        >
+          <option value="">{t("problems.triageAll")}</option>
+          <option value="true">{t("problems.triageTriaged")}</option>
+          <option value="false">{t("problems.triageUntriaged")}</option>
         </select>
 
         <input

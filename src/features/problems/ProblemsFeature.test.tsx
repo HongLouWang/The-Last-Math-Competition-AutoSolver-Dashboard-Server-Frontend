@@ -59,6 +59,13 @@ describe("Problems & ProblemDetail feature", () => {
     fireEvent.change(screen.getByLabelText("Local status"), { target: { value: "submitted" } });
     expect(window.location.hash).toBe("#/problems?local_status=submitted");
     await waitFor(() => expect(spy.mock.calls.some(([u]) => String(u).includes("local_status=submitted"))).toBe(true));
+
+    fireEvent.change(screen.getByLabelText("Triage status"), { target: { value: "true" } });
+    expect(window.location.hash).toBe("#/problems?local_status=submitted&triaged=true");
+    await waitFor(() => expect(spy.mock.calls.some(([u]) => String(u).includes("triaged=true"))).toBe(true));
+
+    fireEvent.click(screen.getByRole("button", { name: "Reset filters" }));
+    expect(window.location.hash).toBe("#/problems");
   });
 
   it("renders KaTeX statement, previously omitted Tasks tab, structured Triage card, Foreign Open PR alert, and Radix Reset dialog", async () => {
