@@ -45,18 +45,7 @@ const FULL_CONFIG = {
     selection_policy: null,
     fallbacks: [],
   },
-  review: { mode: "layered_with_prior", max_rounds: 30, require_distinct_provider: true },
-  quota: {
-    weekly_min: 0.05,
-    five_hour_min: 0.1,
-    cache_seconds: 60,
-    glm_token_source: "sk_json",
-    glm_auth_header: "raw",
-    glm_base_url: "https://api.z.ai",
-    triage: { weekly_min: null, five_hour_min: null },
-    prover: { weekly_min: null, five_hour_min: null },
-    reviewer: { weekly_min: null, five_hour_min: null },
-  },
+  review: { mode: "layered_with_prior", max_rounds: 30, independence: "distinct_provider" },
   lean: { toolchain: "leanprover/lean:v4.14.0", mathlib_tag: "v4.14.0", build_semaphore: 3 },
   submit: { mode: "manual", recheck_upstream: true, max_prs_per_hour: 6 },
   pr_tracker: { poll_minutes: 10 },
@@ -70,12 +59,11 @@ const FULL_CONFIG = {
     poll_minutes: 10,
   },
   accounts: {
-    selection_policy: "earliest_reset_balanced",
+    quota_cache_seconds: 60,
     refresh_interval_seconds: 300,
     refresh_lead_seconds: 900,
     rate_limit_cooldown_seconds: 300,
     rate_limit_max_cooldown_seconds: 3600,
-    github_min_remaining: 0.05,
   },
   isolation: {
     enabled: true,
@@ -122,7 +110,7 @@ function mockConfigFetch(configPayload: Record<string, unknown>, puts: Array<{ b
 }
 
 describe("ConfigPage full schema & array coverage", () => {
-  it("edits advanced scalar, nullable, and fallback chain fields and sends exact dotted patch", async () => {
+  it("edits slimmed config fields including review.independence and advanced resumer/rework fields without Sync All Tasks or agent_profiles", async () => {
     setToken("t1");
     const puts: Array<{ body: string }> = [];
     mockConfigFetch(FULL_CONFIG, puts);
@@ -136,31 +124,26 @@ describe("ConfigPage full schema & array coverage", () => {
     );
 
     await waitFor(() => expect(screen.getByLabelText("Max Parallel Workers")).toHaveValue(4));
+    expect(screen.queryByRole("button", { name: "Sync All Tasks" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Agent Profiles/i)).not.toBeInTheDocument();
 
     // Expand all Advanced settings disclosures
     const advToggles = screen.getAllByText("Advanced settings");
-    expect(advToggles.length).toBeGreaterThanOrEqual(4);
+    expect(advToggles.length).toBeGreaterThanOrEqual(2);
     for (const toggle of advToggles) {
       fireEvent.click(toggle);
     }
 
-    // Verify advanced scalar and nullable fields exist
-    const timeoutInput = screen.getByLabelText("Prover Timeout (hours)");
-    expect(timeoutInput).toHaveValue(48);
-    fireEvent.change(timeoutInput, { target: { value: "24" } });
+    // Edit review.independence and advanced resumer.max_crash_retries
+    const indSelect = screen.getByLabelText("Review Independence");
+    expect(indSelect).toHaveValue("distinct_provider");
+    fireEvent.change(indSelect, { target: { value: "distinct_model" } });
 
-    const triageWeeklyInput = screen.getByLabelText("Triage Weekly Min");
-    expect(triageWeeklyInput).toHaveValue(null);
-    fireEvent.change(triageWeeklyInput, { target: { value: "0.15" } });
+    const crashInput = screen.getByLabelText("Max Crash Retries");
+    expect(crashInput).toHaveValue(3);
+    fireEvent.change(crashInput, { target: { value: "5" } });
 
-    // Edit Prover Fallbacks via FallbackChainEditor
-    const proverFallbacksRegion = screen.getByRole("group", { name: "Prover Fallbacks" });
-    fireEvent.click(within(proverFallbacksRegion).getByRole("button", { name: "Add fallback" }));
-
-    const modelInputs = within(proverFallbacksRegion).getAllByLabelText("Model");
-    fireEvent.change(modelInputs[1], { target: { value: "claude-sonnet-4" } });
-
-    // Preview diff and save (top header Save Changes remains visible and clickable alongside bottom bar)
+    // Preview diff and save
     fireEvent.click(screen.getByRole("button", { name: /preview diff/i }));
     const saveButtons = screen.getAllByRole("button", { name: "Save Changes" });
     expect(saveButtons.length).toBe(2);
@@ -169,12 +152,8 @@ describe("ConfigPage full schema & array coverage", () => {
 
     await waitFor(() => expect(puts.length).toBe(1));
     const sent = JSON.parse(puts[0].body) as { patch: Record<string, unknown> };
-    expect(sent.patch["prover.timeout_hours"]).toBe(24);
-    expect(sent.patch["quota.triage.weekly_min"]).toBe(0.15);
-    expect(sent.patch["prover.fallbacks"]).toEqual([
-      { cli: "codex", model: "gpt-5.4", reasoning_level: null, effort: "high" },
-      { cli: "zcode", model: "claude-sonnet-4", reasoning_level: null, effort: null },
-    ]);
+    expect(sent.patch["review.independence"]).toBe("distinct_model");
+    expect(sent.patch["resumer.max_crash_retries"]).toBe(5);
   });
 
   it("edits protected StringListEditor fields behind unlock + confirm + reason", async () => {
@@ -236,7 +215,7 @@ describe("ConfigPage full schema & array coverage", () => {
 
     await waitFor(() => expect(screen.getByLabelText("最大并发工作进程")).toHaveValue(4));
 
-    expect(screen.getAllByText("高级设置").length).toBeGreaterThanOrEqual(4);
+    expect(screen.getAllByText("高级设置").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText("已锁定")).toBeInTheDocument();
     expect(screen.queryByText("Editable / Protected Prefix Rules")).not.toBeInTheDocument();
 

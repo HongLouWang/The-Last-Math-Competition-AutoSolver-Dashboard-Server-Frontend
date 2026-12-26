@@ -1,4 +1,4 @@
-import { KeyRound, Pencil, PlugZap, RefreshCw, SlidersHorizontal, Trash2 } from "lucide-react";
+import { KeyRound, Pencil, PlugZap, RefreshCw, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ApiError, api } from "../../api/client";
 import { useResource } from "../../api/useResource";
@@ -9,17 +9,25 @@ import { Sheet } from "../../components/ui/Sheet";
 import { Skeleton } from "../../components/ui/Skeleton";
 import { useToast } from "../../components/ui/ToastProvider";
 import { useI18n } from "../../i18n/I18nContext";
-import type { AccountDetailPayload, AccountTestConnectionPayload } from "../../types";
+import type { AccountDetailPayload, AccountSummary, AccountTestConnectionPayload, ProviderItem } from "../../types";
 import { formatLocalTimestamp } from "../../utils/time";
-import { AccountLimitsDialog, isApiKeyAccountSummary } from "./AccountLimitsDialog";
-import { AccountOnboardDialog } from "./AccountOnboardDialog";
+import { AccountFormDialog } from "../routing/AccountFormDialog";
 import { AccountReadingsList } from "./AccountReadingsList";
 import { QuotaSnapshotsChart } from "./QuotaSnapshotsChart";
 
 export interface AccountDetailSheetProps {
   accountName: string | null;
+  providers?: ProviderItem[];
   onClose: () => void;
   onMutated?: () => void;
+}
+
+function isMeteredAccount(acct: AccountSummary): boolean {
+  return acct.provider_kind === "metered_api";
+}
+
+function supportsConnectionTest(acct: AccountSummary): boolean {
+  return acct.provider_kind === "metered_api" || acct.auth_method === "coding_plan_key";
 }
 
 function formatTimestamp(iso: string | null | undefined): string {
@@ -35,7 +43,7 @@ function formatEventVal(val: unknown): string {
   return s.length > 60 ? `${s.slice(0, 57)}…` : s;
 }
 
-export function AccountDetailSheet({ accountName, onClose, onMutated }: AccountDetailSheetProps) {
+export function AccountDetailSheet({ accountName, providers = [], onClose, onMutated }: AccountDetailSheetProps) {
   const { t } = useI18n();
   const { pushToast } = useToast();
 
@@ -45,8 +53,7 @@ export function AccountDetailSheet({ accountName, onClose, onMutated }: AccountD
   const [actionBusy, setActionBusy] = useState(false);
   const [disableOpen, setDisableOpen] = useState(false);
   const [disableReason, setDisableReason] = useState("");
-  const [limitsOpen, setLimitsOpen] = useState(false);
-  const [editDialogMode, setEditDialogMode] = useState<"edit" | "limits">("limits");
+  const [editOpen, setEditOpen] = useState(false);
   const [reauthOpen, setReauthOpen] = useState(false);
   const [removeOpen, setRemoveOpen] = useState(false);
   const [forceRemoveOpen, setForceRemoveOpen] = useState(false);
@@ -57,7 +64,7 @@ export function AccountDetailSheet({ accountName, onClose, onMutated }: AccountD
   useEffect(() => {
     setDisableOpen(false);
     setDisableReason("");
-    setLimitsOpen(false);
+    setEditOpen(false);
     setReauthOpen(false);
     setRemoveOpen(false);
     setForceRemoveOpen(false);
@@ -127,7 +134,7 @@ export function AccountDetailSheet({ accountName, onClose, onMutated }: AccountD
   }
 
   async function handleTestConnection() {
-    if (!acct || testingConn || !isApiKeyAccountSummary(acct)) return;
+    if (!acct || testingConn || !supportsConnectionTest(acct)) return;
     setTestingConn(true);
     setTestResult(null);
     try {
@@ -164,7 +171,7 @@ export function AccountDetailSheet({ accountName, onClose, onMutated }: AccountD
       onClose();
       onMutated?.();
     } catch (err) {
-      if (!force && err instanceof ApiError && err.status === 409 && err.code === "pinned_tasks") {
+      if (!force && err instanceof ApiError && err.status === 409 && (err.code === "pinned_tasks" || err.code === "in_use")) {
         setRemoveOpen(false);
         setForceRemoveOpen(true);
       } else {
@@ -179,7 +186,8 @@ export function AccountDetailSheet({ accountName, onClose, onMutated }: AccountD
   const sheetSubtitle = acct ? (
     <span className="inline-flex flex-wrap items-center gap-2 font-mono-tabular">
       <StatusBadge value={acct.status} showRawInZh />
-      <span>{acct.provider}</span>
+      <span>{acct.provider_id}</span>
+      <span className="text-[var(--fg-muted)]">· {acct.auth_method}</span>
       {acct.subject ? <span className="text-[var(--fg-muted)]">· {acct.subject}</span> : null}
     </span>
   ) : undefined;
@@ -237,7 +245,7 @@ export function AccountDetailSheet({ accountName, onClose, onMutated }: AccountD
                 <RefreshCw className="h-3.5 w-3.5" />
                 {t("accounts.forceRefresh")}
               </Button>
-              {isApiKeyAccountSummary(acct) ? (
+              {supportsConnectionTest(acct) ? (
                 <Button
                   variant="secondary"
                   size="sm"
@@ -261,25 +269,10 @@ export function AccountDetailSheet({ accountName, onClose, onMutated }: AccountD
                 variant="secondary"
                 size="sm"
                 disabled={actionBusy}
-                onClick={() => {
-                  setEditDialogMode("edit");
-                  setLimitsOpen(true);
-                }}
+                onClick={() => setEditOpen(true)}
               >
                 <Pencil className="h-3.5 w-3.5" />
                 {t("accounts.edit")}
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={actionBusy}
-                onClick={() => {
-                  setEditDialogMode("limits");
-                  setLimitsOpen(true);
-                }}
-              >
-                <SlidersHorizontal className="h-3.5 w-3.5" />
-                {t("accounts.editLimits")}
               </Button>
               <Button
                 variant="danger"
@@ -322,7 +315,7 @@ export function AccountDetailSheet({ accountName, onClose, onMutated }: AccountD
                   <div className="text-[11px] uppercase tracking-[0.04em] text-[var(--fg-muted)]">
                     {t("accounts.colProvider")}
                   </div>
-                  <div className="mt-1 font-mono-tabular text-[var(--fg-primary)]">{acct.provider}</div>
+                  <div className="mt-1 font-mono-tabular text-[var(--fg-primary)]">{acct.provider_id}</div>
                 </div>
 
                 <div>
@@ -412,17 +405,17 @@ export function AccountDetailSheet({ accountName, onClose, onMutated }: AccountD
                 </div>
               </div>
 
-              {acct.roles.length > 0 ? (
+              {acct.compatible_agents && acct.compatible_agents.length > 0 ? (
                 <div className="mt-3 pt-3 border-t border-[var(--border-subtle)] flex flex-wrap items-center gap-1.5">
                   <span className="text-[11px] uppercase tracking-[0.04em] text-[var(--fg-muted)] mr-1">
-                    {t("accounts.fieldRoles")}:
+                    {t("accounts.colCompatibleAgents")}:
                   </span>
-                  {acct.roles.map((r) => (
+                  {acct.compatible_agents.map((cli) => (
                     <span
-                      key={r}
+                      key={cli}
                       className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[11px] font-mono-tabular text-[var(--fg-primary)]"
                     >
-                      {r}
+                      {cli}
                     </span>
                   ))}
                 </div>
@@ -460,7 +453,7 @@ export function AccountDetailSheet({ accountName, onClose, onMutated }: AccountD
               <h3 className="m-0 text-[13px] leading-5 font-semibold text-[var(--fg-primary)]">
                 {t("accounts.currentQuotaTitle")}
               </h3>
-              {isApiKeyAccountSummary(acct) ? (
+              {isMeteredAccount(acct) ? (
                 <div className="grid grid-cols-3 gap-3 text-[12px] font-mono-tabular">
                   <div>
                     <div className="text-[11px] uppercase tracking-[0.04em] text-[var(--fg-muted)]">
@@ -625,12 +618,13 @@ export function AccountDetailSheet({ accountName, onClose, onMutated }: AccountD
         </label>
       </ConfirmDialog>
 
-      {/* Edit account / limits dialog */}
-      <AccountLimitsDialog
-        account={acct}
-        open={limitsOpen}
-        mode={editDialogMode}
-        onOpenChange={setLimitsOpen}
+      {/* Edit account dialog */}
+      <AccountFormDialog
+        open={editOpen}
+        onOpenChange={setEditOpen}
+        providers={providers}
+        initialAccount={acct}
+        mode="edit"
         onSaved={() => {
           reload();
           onMutated?.();
@@ -638,10 +632,12 @@ export function AccountDetailSheet({ accountName, onClose, onMutated }: AccountD
       />
 
       {/* Re-authenticate dialog */}
-      <AccountOnboardDialog
+      <AccountFormDialog
         open={reauthOpen}
         onOpenChange={setReauthOpen}
+        providers={providers}
         initialAccount={acct}
+        mode="reauth"
         onSaved={() => {
           reload();
           onMutated?.();

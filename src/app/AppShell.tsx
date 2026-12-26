@@ -5,12 +5,14 @@ import {
   AlertTriangle,
   BookOpen,
   Cpu,
+  GitBranch,
   GitPullRequest,
   LayoutDashboard,
   LogOut,
   Menu,
   Monitor,
   Moon,
+  Network,
   PanelLeftClose,
   PanelLeftOpen,
   Pause,
@@ -23,7 +25,6 @@ import {
   Sun,
   Timer,
   TimerOff,
-  Users,
   X,
 } from "lucide-react";
 import { ComponentType, ReactNode, useEffect, useState } from "react";
@@ -54,7 +55,8 @@ const MONITOR_NAV: NavItemDef[] = [
 ];
 
 const CONTROL_NAV: NavItemDef[] = [
-  { hash: "#/accounts", pathname: "/accounts", labelKey: "nav.accounts", icon: Users },
+  { hash: "#/routing", pathname: "/routing", labelKey: "nav.routing", icon: Network },
+  { hash: "#/github", pathname: "/github", labelKey: "nav.github", icon: GitBranch },
   { hash: "#/rework", pathname: "/rework", labelKey: "nav.rework", icon: RotateCcw },
   { hash: "#/system", pathname: "/system", labelKey: "nav.system", icon: Server },
   { hash: "#/config", pathname: "/config", labelKey: "nav.config", icon: Settings },
@@ -89,7 +91,8 @@ function getBreadcrumb(pathname: string, t: (k: MessageKey) => string): { sectio
   if (pathname === "/prs") return { section: t("nav.prs") };
   if (pathname === "/context") return { section: t("nav.context") };
   if (pathname === "/activity") return { section: t("nav.activity") };
-  if (pathname === "/accounts") return { section: t("nav.accounts") };
+  if (pathname === "/routing" || pathname === "/accounts") return { section: t("nav.routing") };
+  if (pathname === "/github") return { section: t("nav.github") };
   if (pathname === "/rework") return { section: t("nav.rework") };
   if (pathname === "/system") return { section: t("nav.system") };
   if (pathname === "/config") return { section: t("nav.config") };
@@ -98,6 +101,7 @@ function getBreadcrumb(pathname: string, t: (k: MessageKey) => string): { sectio
 
 function isNavActive(pathname: string, item: NavItemDef): boolean {
   if (item.pathname === "/") return pathname === "/";
+  if (item.pathname === "/routing" && pathname === "/accounts") return true;
   return pathname === item.pathname || pathname.startsWith(`${item.pathname}/`);
 }
 

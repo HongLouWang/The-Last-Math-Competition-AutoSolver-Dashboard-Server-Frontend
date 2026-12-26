@@ -1,4 +1,4 @@
-import { ArrowLeft, CheckCircle2, ChevronDown, ExternalLink, GitPullRequest, Loader2, Play, RefreshCw, UserCheck } from "lucide-react";
+import { ArrowLeft, CheckCircle2, ChevronDown, ExternalLink, GitPullRequest, Loader2, Pin, Play, RefreshCw } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { ApiError, api } from "../../api/client";
 import { useResource } from "../../api/useResource";
@@ -18,7 +18,7 @@ import type { SubmissionSummary, TaskDetailPayload, TaskSubmissionBadge } from "
 import { buildGithubProofLinks } from "../../utils/githubLinks";
 import { AgentTracePane } from "./AgentTracePane";
 import { ArtifactExplorerPane } from "./ArtifactExplorerPane";
-import { RebindAccountDialog } from "./RebindAccountDialog";
+import { PinTaskDialog } from "./PinTaskDialog";
 import { RoundPipelineInspector } from "./RoundPipelineInspector";
 
 function formatTimestamp(iso: string | null | undefined): string {
@@ -73,7 +73,7 @@ export function TaskDetailPage({ id }: { id: string }) {
   const [approving, setApproving] = useState(false);
   const [resumeOpen, setResumeOpen] = useState(false);
   const [resuming, setResuming] = useState(false);
-  const [rebindOpen, setRebindOpen] = useState(false);
+  const [pinOpen, setPinOpen] = useState(false);
   const [inspectSubmissionId, setInspectSubmissionId] = useState<number | null>(null);
 
   const rawTab = searchParams.get("tab");
@@ -165,14 +165,19 @@ export function TaskDetailPage({ id }: { id: string }) {
   const canResume = Boolean(
     data && !data.alive && ["PAUSED_QUOTA", "PAUSED_MANUAL", "CRASHED"].includes(data.state)
   );
-  const canRebind = Boolean(data && !data.alive && !data.finished_at);
+  const canPin = Boolean(data && !data.alive && !data.finished_at);
 
   const dryRunFlag = telemetryStatus.data?.dry_run;
   const dryRunModeLabel =
     dryRunFlag === false ? t("telemetry.liveSubmit") : t("telemetry.dryRun");
 
   const proverLabel = data
-    ? [data.prover_provider, data.prover_model].filter(Boolean).join(" / ") || "-"
+    ? [
+        data.last_prover_provider_id ?? data.prover_provider,
+        data.last_prover_model ?? data.prover_model,
+      ]
+        .filter(Boolean)
+        .join(" / ") || "-"
     : "-";
 
   return (
@@ -193,6 +198,18 @@ export function TaskDetailPage({ id }: { id: string }) {
             </h1>
             <CopyButton value={id} />
             {data ? <StatusBadge value={data.state} showRawInZh /> : null}
+            {data ? (
+              data.pinned_profile_name ? (
+                <span className="inline-flex items-center gap-1 rounded border border-[var(--status-warn-fg)]/40 bg-[var(--status-warn-bg)] px-2 py-0.5 text-[11px] font-mono-tabular font-medium text-[var(--status-warn-fg)]">
+                  <Pin className="h-3 w-3" />
+                  {t("taskPin.badgePinned", { profile: data.pinned_profile_name })}
+                </span>
+              ) : (
+                <span className="inline-flex items-center rounded border border-[var(--border-subtle)] bg-[var(--bg-sidebar)] px-2 py-0.5 text-[11px] font-mono-tabular text-[var(--fg-secondary)]">
+                  {t("taskPin.badgeSoftAffinity")}
+                </span>
+              )
+            ) : null}
           </div>
         </div>
 
@@ -203,10 +220,10 @@ export function TaskDetailPage({ id }: { id: string }) {
               {t("taskDetail.resumeTask")}
             </Button>
           ) : null}
-          {canRebind ? (
-            <Button variant="secondary" size="sm" onClick={() => setRebindOpen(true)}>
-              <UserCheck className="h-3.5 w-3.5" />
-              {t("taskDetail.rebindAccount")}
+          {canPin ? (
+            <Button variant="secondary" size="sm" onClick={() => setPinOpen(true)}>
+              <Pin className="h-3.5 w-3.5" />
+              {t("taskPin.button")}
             </Button>
           ) : null}
           <Button variant="secondary" size="sm" onClick={reload} disabled={isRefreshing}>
@@ -552,12 +569,13 @@ export function TaskDetailPage({ id }: { id: string }) {
             onConfirm={handleConfirmResume}
           />
 
-          {/* Rebind Account Dialog */}
-          <RebindAccountDialog
+          {/* Debug Pin / Unpin Task Dialog */}
+          <PinTaskDialog
             taskId={id}
-            open={rebindOpen}
-            onOpenChange={setRebindOpen}
-            onRebound={reload}
+            currentPinnedProfile={data.pinned_profile_name ?? null}
+            open={pinOpen}
+            onOpenChange={setPinOpen}
+            onMutated={reload}
           />
 
           {/* Shared PR Detail Slide-Over Sheet */}

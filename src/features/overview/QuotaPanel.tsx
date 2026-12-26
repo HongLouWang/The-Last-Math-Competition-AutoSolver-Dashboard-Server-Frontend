@@ -14,8 +14,8 @@ export interface QuotaPanelProps {
   onRetry?: () => void;
 }
 
-const ROLE_ORDER = ["triage", "prover", "reviewer"] as const;
-const SLOT_ORDER = ["triage", "prover", "reviewer", "sync", "submit"] as const;
+const ROLE_ORDER = ["triage", "prover", "reviewer", "rework"] as const;
+const SLOT_ORDER = ["triage", "prover", "reviewer", "rework"] as const;
 
 function toRemainingPercent(value: number): number {
   const pct = value <= 1 ? value * 100 : value;
@@ -266,29 +266,13 @@ export function QuotaPanel({ quota, initialLoading, error, onRetry }: QuotaPanel
       key: "provider",
       header: t("overview.quotaColProvider"),
       render: (acct) => (
-        <span className="font-mono-tabular text-[12px] text-[var(--fg-secondary)]">{acct.provider}</span>
+        <span className="font-mono-tabular text-[12px] text-[var(--fg-secondary)]">{acct.provider_id}</span>
       ),
     },
     {
       key: "status",
       header: t("overview.quotaColStatus"),
       render: (acct) => <StatusBadge value={acct.status} />,
-    },
-    {
-      key: "roles",
-      header: t("overview.quotaColRoles"),
-      render: (acct) => (
-        <div className="flex flex-wrap gap-1">
-          {acct.roles.map((r) => (
-            <span
-              key={r}
-              className="rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-1.5 py-0.5 font-mono-tabular text-[11px] text-[var(--fg-secondary)]"
-            >
-              {r}
-            </span>
-          ))}
-        </div>
-      ),
     },
     {
       key: "leases",
@@ -316,17 +300,40 @@ export function QuotaPanel({ quota, initialLoading, error, onRetry }: QuotaPanel
     {
       key: "day_tokens",
       header: t("overview.quotaColDayTokens"),
-      render: (acct) => <UsageBar used={acct.day_tokens} limit={acct.daily_token_limit} />,
+      render: (acct) =>
+        acct.provider_kind === "metered_api" ? (
+          <span className="font-mono-tabular text-[12px] text-[var(--fg-primary)]">
+            ${(acct.day_cost_usd ?? 0).toFixed(4)}
+            {acct.daily_budget_usd != null ? ` / $${acct.daily_budget_usd.toFixed(2)}` : " / ∞"}
+          </span>
+        ) : (
+          <UsageBar used={acct.day_tokens} limit={acct.daily_token_limit} />
+        ),
     },
     {
       key: "week_tokens",
       header: t("overview.quotaColWeekTokens"),
-      render: (acct) => <UsageBar used={acct.week_tokens} limit={acct.weekly_token_limit} />,
+      render: (acct) =>
+        acct.provider_kind === "metered_api" ? (
+          <span className="font-mono-tabular text-[12px] text-[var(--fg-primary)]">
+            ${(acct.week_cost_usd ?? 0).toFixed(4)}
+            {acct.weekly_budget_usd != null ? ` / $${acct.weekly_budget_usd.toFixed(2)}` : " / ∞"}
+          </span>
+        ) : (
+          <UsageBar used={acct.week_tokens} limit={acct.weekly_token_limit} />
+        ),
     },
     {
       key: "windows",
       header: t("overview.quotaColWindows"),
-      render: (acct) => <ReadingMeters readings={acct.readings ?? []} />,
+      render: (acct) =>
+        acct.provider_kind === "metered_api" ? (
+          <span className="font-mono-tabular text-[11px] text-[var(--fg-muted)]">
+            {t("accounts.apiBillingMetered")}
+          </span>
+        ) : (
+          <ReadingMeters readings={acct.readings ?? []} />
+        ),
     },
   ];
 
@@ -362,7 +369,7 @@ export function QuotaPanel({ quota, initialLoading, error, onRetry }: QuotaPanel
 
         <ResponsiveTable
           rows={accounts}
-          rowKey={(acct) => `${acct.provider}:${acct.name}`}
+          rowKey={(acct) => `${acct.provider_id}:${acct.name}`}
           columns={accountColumns}
           emptyMessage={t("overview.quotaEmpty")}
           renderMobileCard={(acct) => (
@@ -373,21 +380,10 @@ export function QuotaPanel({ quota, initialLoading, error, onRetry }: QuotaPanel
                     {acct.name}
                   </span>
                   <span className="font-mono-tabular text-[11px] text-[var(--fg-secondary)]">
-                    {acct.provider}
+                    {acct.provider_id}
                   </span>
                 </div>
                 <StatusBadge value={acct.status} />
-              </div>
-
-              <div className="flex flex-wrap gap-1">
-                {acct.roles.map((r) => (
-                  <span
-                    key={r}
-                    className="rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-1.5 py-0.5 font-mono-tabular text-[11px] text-[var(--fg-secondary)]"
-                  >
-                    {r}
-                  </span>
-                ))}
               </div>
 
               <div className="grid grid-cols-2 gap-2 text-[12px]">
@@ -399,11 +395,18 @@ export function QuotaPanel({ quota, initialLoading, error, onRetry }: QuotaPanel
                 </div>
                 <div>
                   <div className="text-[11px] text-[var(--fg-muted)]">{t("overview.quotaColDayTokens")}</div>
-                  <UsageBar used={acct.day_tokens} limit={acct.daily_token_limit} />
+                  {acct.provider_kind === "metered_api" ? (
+                    <span className="font-mono-tabular">
+                      ${(acct.day_cost_usd ?? 0).toFixed(4)}
+                      {acct.daily_budget_usd != null ? ` / $${acct.daily_budget_usd.toFixed(2)}` : " / ∞"}
+                    </span>
+                  ) : (
+                    <UsageBar used={acct.day_tokens} limit={acct.daily_token_limit} />
+                  )}
                 </div>
               </div>
 
-              <ReadingMeters readings={acct.readings ?? []} />
+              {acct.provider_kind === "metered_api" ? null : <ReadingMeters readings={acct.readings ?? []} />}
             </div>
           )}
         />

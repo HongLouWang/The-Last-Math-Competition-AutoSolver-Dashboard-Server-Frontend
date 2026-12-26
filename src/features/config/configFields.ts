@@ -7,8 +7,6 @@ export type ConfigFieldType =
   | "string"
   | "enum"
   | "nullable_enum"
-  | "profile_select"
-  | "fallbacks"
   | "string_list";
 
 export interface FieldDef {
@@ -19,7 +17,6 @@ export interface FieldDef {
   nullable?: boolean;
   protected?: boolean;
   advanced?: boolean;
-  overriddenByProfile?: "triage.profile" | "prover.profile" | "reviewer.profile";
 }
 
 export interface DomainGroupDef {
@@ -27,11 +24,6 @@ export interface DomainGroupDef {
   titleKey: MessageKey;
   fields: FieldDef[];
 }
-
-import { AGENT_CLI_IDS } from "../../types";
-
-const CLI_OPTIONS = [...AGENT_CLI_IDS];
-const SELECTION_POLICY_OPTIONS = ["earliest_reset_balanced", "most_headroom", "priority_drain"];
 
 export const DOMAIN_GROUPS: DomainGroupDef[] = [
   {
@@ -44,71 +36,9 @@ export const DOMAIN_GROUPS: DomainGroupDef[] = [
     ],
   },
   {
-    id: "triage",
-    titleKey: "config.groupTriage",
+    id: "review",
+    titleKey: "config.groupReview",
     fields: [
-      { path: "triage.enabled", labelKey: "config.fieldTriageEnabled", type: "boolean" },
-      { path: "triage.batch_size", labelKey: "config.fieldTriageBatchSize", type: "number" },
-      { path: "triage.profile", labelKey: "config.fieldTriageProfile", type: "profile_select", nullable: true },
-      {
-        path: "triage.cli",
-        labelKey: "config.fieldTriageCli",
-        type: "enum",
-        options: CLI_OPTIONS,
-        advanced: true,
-        overriddenByProfile: "triage.profile",
-      },
-      {
-        path: "triage.model",
-        labelKey: "config.fieldTriageModel",
-        type: "string",
-        advanced: true,
-        overriddenByProfile: "triage.profile",
-      },
-      {
-        path: "triage.reasoning_level",
-        labelKey: "config.fieldTriageReasoningLevel",
-        type: "string",
-        advanced: true,
-        overriddenByProfile: "triage.profile",
-      },
-      {
-        path: "triage.effort",
-        labelKey: "config.fieldTriageEffort",
-        type: "string",
-        nullable: true,
-        advanced: true,
-        overriddenByProfile: "triage.profile",
-      },
-      {
-        path: "triage.selection_policy",
-        labelKey: "config.fieldTriageSelectionPolicy",
-        type: "nullable_enum",
-        options: SELECTION_POLICY_OPTIONS,
-        nullable: true,
-        advanced: true,
-      },
-      { path: "triage.fallbacks", labelKey: "config.fieldTriageFallbacks", type: "fallbacks", advanced: true },
-    ],
-  },
-  {
-    id: "models_review",
-    titleKey: "config.groupModelsReview",
-    fields: [
-      { path: "prover.profile", labelKey: "config.fieldProverProfile", type: "profile_select", nullable: true },
-      { path: "reviewer.profile", labelKey: "config.fieldReviewerProfile", type: "profile_select", nullable: true },
-      {
-        path: "prover.model",
-        labelKey: "config.fieldProverModel",
-        type: "string",
-        overriddenByProfile: "prover.profile",
-      },
-      {
-        path: "reviewer.model",
-        labelKey: "config.fieldReviewerModel",
-        type: "string",
-        overriddenByProfile: "reviewer.profile",
-      },
       {
         path: "review.mode",
         labelKey: "config.fieldReviewMode",
@@ -117,140 +47,22 @@ export const DOMAIN_GROUPS: DomainGroupDef[] = [
       },
       { path: "review.max_rounds", labelKey: "config.fieldReviewMaxRounds", type: "number" },
       {
-        path: "prover.cli",
-        labelKey: "config.fieldProverCli",
+        path: "review.independence",
+        labelKey: "config.fieldReviewIndependence",
         type: "enum",
-        options: CLI_OPTIONS,
-        advanced: true,
-        overriddenByProfile: "prover.profile",
-      },
-      {
-        path: "prover.reasoning_level",
-        labelKey: "config.fieldProverReasoningLevel",
-        type: "string",
-        advanced: true,
-        overriddenByProfile: "prover.profile",
-      },
-      {
-        path: "prover.effort",
-        labelKey: "config.fieldProverEffort",
-        type: "string",
-        nullable: true,
-        advanced: true,
-        overriddenByProfile: "prover.profile",
-      },
-      { path: "prover.timeout_hours", labelKey: "config.fieldProverTimeoutHours", type: "number", advanced: true },
-      {
-        path: "prover.session_db_per_task",
-        labelKey: "config.fieldProverSessionDbPerTask",
-        type: "boolean",
-        advanced: true,
-      },
-      {
-        path: "prover.selection_policy",
-        labelKey: "config.fieldProverSelectionPolicy",
-        type: "nullable_enum",
-        options: SELECTION_POLICY_OPTIONS,
-        nullable: true,
-        advanced: true,
-      },
-      { path: "prover.fallbacks", labelKey: "config.fieldProverFallbacks", type: "fallbacks", advanced: true },
-      {
-        path: "reviewer.cli",
-        labelKey: "config.fieldReviewerCli",
-        type: "enum",
-        options: CLI_OPTIONS,
-        advanced: true,
-        overriddenByProfile: "reviewer.profile",
-      },
-      {
-        path: "reviewer.reasoning_level",
-        labelKey: "config.fieldReviewerReasoningLevel",
-        type: "string",
-        nullable: true,
-        advanced: true,
-        overriddenByProfile: "reviewer.profile",
-      },
-      {
-        path: "reviewer.effort",
-        labelKey: "config.fieldReviewerEffort",
-        type: "string",
-        nullable: true,
-        advanced: true,
-        overriddenByProfile: "reviewer.profile",
-      },
-      { path: "reviewer.timeout_hours", labelKey: "config.fieldReviewerTimeoutHours", type: "number", advanced: true },
-      {
-        path: "reviewer.isolated_project",
-        labelKey: "config.fieldReviewerIsolatedProject",
-        type: "boolean",
-        advanced: true,
-      },
-      {
-        path: "reviewer.selection_policy",
-        labelKey: "config.fieldReviewerSelectionPolicy",
-        type: "nullable_enum",
-        options: SELECTION_POLICY_OPTIONS,
-        nullable: true,
-        advanced: true,
-      },
-      { path: "reviewer.fallbacks", labelKey: "config.fieldReviewerFallbacks", type: "fallbacks", advanced: true },
-      {
-        path: "review.require_distinct_provider",
-        labelKey: "config.fieldReviewRequireDistinctProvider",
-        type: "boolean",
-        advanced: true,
+        options: ["distinct_provider", "distinct_model", "none"],
       },
     ],
   },
   {
-    id: "quota",
-    titleKey: "config.groupQuota",
+    id: "triage",
+    titleKey: "config.groupTriage",
     fields: [
-      { path: "quota.weekly_min", labelKey: "config.fieldQuotaWeeklyMin", type: "number" },
-      { path: "quota.five_hour_min", labelKey: "config.fieldQuotaFiveHourMin", type: "number" },
-      { path: "quota.cache_seconds", labelKey: "config.fieldQuotaCacheSeconds", type: "number", advanced: true },
+      { path: "triage.batch_size", labelKey: "config.fieldTriageBatchSize", type: "number" },
       {
-        path: "quota.triage.weekly_min",
-        labelKey: "config.fieldQuotaTriageWeeklyMin",
-        type: "nullable_number",
-        nullable: true,
-        advanced: true,
-      },
-      {
-        path: "quota.triage.five_hour_min",
-        labelKey: "config.fieldQuotaTriageFiveHourMin",
-        type: "nullable_number",
-        nullable: true,
-        advanced: true,
-      },
-      {
-        path: "quota.prover.weekly_min",
-        labelKey: "config.fieldQuotaProverWeeklyMin",
-        type: "nullable_number",
-        nullable: true,
-        advanced: true,
-      },
-      {
-        path: "quota.prover.five_hour_min",
-        labelKey: "config.fieldQuotaProverFiveHourMin",
-        type: "nullable_number",
-        nullable: true,
-        advanced: true,
-      },
-      {
-        path: "quota.reviewer.weekly_min",
-        labelKey: "config.fieldQuotaReviewerWeeklyMin",
-        type: "nullable_number",
-        nullable: true,
-        advanced: true,
-      },
-      {
-        path: "quota.reviewer.five_hour_min",
-        labelKey: "config.fieldQuotaReviewerFiveHourMin",
-        type: "nullable_number",
-        nullable: true,
-        advanced: true,
+        path: "accounts.quota_cache_seconds",
+        labelKey: "config.fieldAccountsQuotaCacheSeconds",
+        type: "number",
       },
     ],
   },
@@ -344,37 +156,10 @@ export const PROTECTED_FIELDS: FieldDef[] = [
     protected: true,
     advanced: true,
   },
-  { path: "github_id", labelKey: "config.fieldGithubId", type: "string", protected: true, advanced: true },
-  { path: "fork_repo", labelKey: "config.fieldForkRepo", type: "string", protected: true, advanced: true },
   { path: "upstream_repo", labelKey: "config.fieldUpstreamRepo", type: "string", protected: true, advanced: true },
   { path: "lean.toolchain", labelKey: "config.fieldLeanToolchain", type: "string", protected: true, advanced: true },
   { path: "lean.mathlib_tag", labelKey: "config.fieldLeanMathlibTag", type: "string", protected: true, advanced: true },
   { path: "lean.build_semaphore", labelKey: "config.fieldLeanBuildSemaphore", type: "number", protected: true, advanced: true },
-  {
-    path: "quota.glm_token_source",
-    labelKey: "config.fieldQuotaGlmTokenSource",
-    type: "enum",
-    options: ["sk_json"],
-    protected: true,
-    advanced: true,
-  },
-  {
-    path: "quota.glm_auth_header",
-    labelKey: "config.fieldQuotaGlmAuthHeader",
-    type: "enum",
-    options: ["raw", "bearer"],
-    protected: true,
-    advanced: true,
-  },
-  { path: "quota.glm_base_url", labelKey: "config.fieldQuotaGlmBaseUrl", type: "string", protected: true, advanced: true },
-  {
-    path: "accounts.selection_policy",
-    labelKey: "config.fieldAccountsSelectionPolicy",
-    type: "enum",
-    options: SELECTION_POLICY_OPTIONS,
-    protected: true,
-    advanced: true,
-  },
   {
     path: "accounts.refresh_interval_seconds",
     labelKey: "config.fieldAccountsRefreshIntervalSeconds",
@@ -399,13 +184,6 @@ export const PROTECTED_FIELDS: FieldDef[] = [
   {
     path: "accounts.rate_limit_max_cooldown_seconds",
     labelKey: "config.fieldAccountsRateLimitMaxCooldownSeconds",
-    type: "number",
-    protected: true,
-    advanced: true,
-  },
-  {
-    path: "accounts.github_min_remaining",
-    labelKey: "config.fieldAccountsGithubMinRemaining",
     type: "number",
     protected: true,
     advanced: true,

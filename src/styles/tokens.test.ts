@@ -32,9 +32,9 @@ describe("Theme bootstrap & expanded payload types", () => {
 
     const acct: QuotaAccountItem = {
       name: "zcode-01",
-      provider: "glm",
+      provider_id: "zai_sub",
+      provider_kind: "subscription",
       status: "active",
-      roles: ["prover"],
       active_leases: 1,
       max_concurrent: 4,
       day_tokens: 12000,

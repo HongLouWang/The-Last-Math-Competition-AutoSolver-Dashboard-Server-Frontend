@@ -1,18 +1,15 @@
-import { Loader2, Lock, RefreshCw, RotateCcw, Save, ShieldAlert, Unlock } from "lucide-react";
+import { Loader2, Lock, Network, RefreshCw, RotateCcw, Save, ShieldAlert, Unlock } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { ApiError, api } from "../../api/client";
 import { useResource } from "../../api/useResource";
 import { Button } from "../../components/ui/Button";
 import { Card, CardBody, CardHeader } from "../../components/ui/Card";
-import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 import { Skeleton } from "../../components/ui/Skeleton";
 import { Switch } from "../../components/ui/Switch";
 import { useToast } from "../../components/ui/ToastProvider";
 import { useI18n } from "../../i18n/I18nContext";
-import type { AgentProfileSpec, ConfigRevisionItem, ConfigSchemaPayload, RoleFallbackEntry } from "../../types";
-import { AgentProfilesEditor } from "./AgentProfilesEditor";
+import type { ConfigRevisionItem, ConfigSchemaPayload } from "../../types";
 import { DOMAIN_GROUPS, EDITABLE_FIELDS, FieldDef, PROTECTED_FIELDS } from "./configFields";
-import { FallbackChainEditor } from "./FallbackChainEditor";
 import { RevisionDiffTable } from "./RevisionDiffTable";
 import { StringListEditor } from "./StringListEditor";
 import { UnsavedChangeItem, UnsavedChangesBar } from "./UnsavedChangesBar";
@@ -67,8 +64,6 @@ export function ConfigPage() {
   const [confirmChecked, setConfirmChecked] = useState(false);
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
-  const [syncDialogOpen, setSyncDialogOpen] = useState(false);
-  const [syncingTasks, setSyncingTasks] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [showRawSchema, setShowRawSchema] = useState(false);
@@ -79,20 +74,13 @@ export function ConfigPage() {
       for (const f of [...EDITABLE_FIELDS, ...PROTECTED_FIELDS]) {
         next[f.path] = getNested(cfg.data, f.path);
       }
-      next["agent_profiles"] = (cfg.data.agent_profiles as Record<string, AgentProfileSpec> | undefined) ?? {};
       setDraft(next);
     }
   }, [cfg.data]);
 
   const editablePatch = useMemo(() => {
     if (!cfg.data) return {} as Record<string, unknown>;
-    const patch = computePatch(EDITABLE_FIELDS, cfg.data, draft);
-    const origProfiles = (cfg.data.agent_profiles as Record<string, AgentProfileSpec> | undefined) ?? {};
-    const curProfiles = (draft["agent_profiles"] as Record<string, AgentProfileSpec> | undefined) ?? {};
-    if (!isDeepEqual(origProfiles, curProfiles)) {
-      patch["agent_profiles"] = curProfiles;
-    }
-    return patch;
+    return computePatch(EDITABLE_FIELDS, cfg.data, draft);
   }, [cfg.data, draft]);
 
   const protectedPatch = useMemo(() => {
@@ -158,39 +146,6 @@ export function ConfigPage() {
     }
   }
 
-  async function syncAllTasks() {
-    setSyncingTasks(true);
-    setMsg(null);
-    setErr(null);
-    try {
-      if (Object.keys(editablePatch).length > 0) {
-        await api<{ revision: number | null }>("PUT", "config", { patch: editablePatch });
-        cfg.reload();
-        revisions.reload();
-      }
-      const res = await api<{
-        synced: number;
-        already_auto: number;
-        skipped_running: number;
-        task_ids: string[];
-      }>("POST", "tasks/sync-policy", {});
-      const text = t("config.syncAllTasksSuccess", {
-        synced: res.synced,
-        alreadyAuto: res.already_auto,
-        skippedRunning: res.skipped_running,
-      });
-      setMsg(text);
-      pushToast({ title: t("toast.tasksPolicySynced"), description: text, tone: "ok" });
-      setSyncDialogOpen(false);
-    } catch (e) {
-      const detail = e instanceof ApiError ? `${e.code}: ${e.detail}` : String(e);
-      setErr(detail);
-      pushToast({ title: t("toast.actionFailed"), description: detail, tone: "err" });
-    } finally {
-      setSyncingTasks(false);
-    }
-  }
-
   async function saveProtected() {
     if (Object.keys(protectedPatch).length === 0) {
       setMsg(t("config.noProtectedChanges"));
@@ -224,19 +179,6 @@ export function ConfigPage() {
   function renderInput(f: FieldDef, disabled: boolean) {
     const label = t(f.labelKey);
     const val = draft[f.path];
-    if (f.type === "fallbacks") {
-      const list = Array.isArray(val) ? (val as RoleFallbackEntry[]) : [];
-      const profileNames = Object.keys((draft["agent_profiles"] as Record<string, AgentProfileSpec> | undefined) ?? {});
-      return (
-        <FallbackChainEditor
-          label={label}
-          value={list}
-          profileNames={profileNames}
-          disabled={disabled}
-          onChange={(next) => setDraft((d) => ({ ...d, [f.path]: next }))}
-        />
-      );
-    }
     if (f.type === "string_list") {
       const list = Array.isArray(val) ? (val as string[]) : [];
       return (
@@ -256,28 +198,6 @@ export function ConfigPage() {
           disabled={disabled}
           onCheckedChange={(checked) => setDraft((d) => ({ ...d, [f.path]: checked }))}
         />
-      );
-    }
-    if (f.type === "profile_select") {
-      const profileNames = Object.keys((draft["agent_profiles"] as Record<string, AgentProfileSpec> | undefined) ?? {});
-      return (
-        <select
-          aria-label={label}
-          value={val === null || val === undefined ? "" : String(val)}
-          disabled={disabled}
-          onChange={(e) => {
-            const raw = e.target.value;
-            setDraft((d) => ({ ...d, [f.path]: raw === "" ? null : raw }));
-          }}
-          className="h-8 min-w-[180px] rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 text-[13px] font-mono-tabular text-[var(--fg-primary)] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent-info)]"
-        >
-          <option value="">{t("common.default")}</option>
-          {profileNames.map((name) => (
-            <option key={name} value={name}>
-              {name}
-            </option>
-          ))}
-        </select>
       );
     }
     if (f.type === "enum" || f.type === "nullable_enum") {
@@ -340,11 +260,7 @@ export function ConfigPage() {
   function renderFieldRow(f: FieldDef, patch: Record<string, unknown>, disabled: boolean, allowRevert: boolean) {
     const orig = getNested(cfg.data!, f.path);
     const dirty = f.path in patch;
-    const isArrayEditor = f.type === "fallbacks" || f.type === "string_list";
-    const activeProfileRaw = f.overriddenByProfile ? draft[f.overriddenByProfile] : null;
-    const managingProfile =
-      typeof activeProfileRaw === "string" && activeProfileRaw.trim() !== "" ? activeProfileRaw.trim() : null;
-    const effectiveDisabled = disabled || managingProfile !== null;
+    const isArrayEditor = f.type === "string_list";
 
     return (
       <div
@@ -353,7 +269,6 @@ export function ConfigPage() {
           "flex px-4 py-3 transition-colors",
           isArrayEditor ? "flex-col items-stretch gap-2" : "flex-wrap items-center justify-between gap-3",
           dirty ? "border-l-2 border-l-[var(--status-warn-fg)] bg-[var(--status-warn-bg)]/25" : "",
-          managingProfile ? "opacity-65" : "",
         ]
           .filter(Boolean)
           .join(" ")}
@@ -362,15 +277,13 @@ export function ConfigPage() {
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-[13px] font-medium text-[var(--fg-primary)]">{t(f.labelKey)}</span>
             <code className="text-[11px] font-mono-tabular text-[var(--fg-muted)]">{f.path}</code>
-            {managingProfile ? (
-              <span className="inline-flex items-center rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[11px] font-mono-tabular text-[var(--fg-secondary)]">
-                {t("config.managedByProfile", { profile: managingProfile })}
-              </span>
-            ) : null}
           </div>
           {dirty ? (
             <div className="mt-1 flex items-center gap-1.5">
-              <span className="inline-flex items-center rounded bg-[var(--status-warn-bg)] px-1.5 py-0.5 text-[11px] font-mono-tabular text-[var(--status-warn-fg)] max-w-full truncate" title={formatOrig(orig)}>
+              <span
+                className="inline-flex items-center rounded bg-[var(--status-warn-bg)] px-1.5 py-0.5 text-[11px] font-mono-tabular text-[var(--status-warn-fg)] max-w-full truncate"
+                title={formatOrig(orig)}
+              >
                 {t("config.wasValue", { value: formatOrig(orig) })}
               </span>
               {allowRevert ? (
@@ -387,7 +300,7 @@ export function ConfigPage() {
             </div>
           ) : null}
         </div>
-        <div className={isArrayEditor ? "w-full" : "shrink-0"}>{renderInput(f, effectiveDisabled)}</div>
+        <div className={isArrayEditor ? "w-full" : "shrink-0"}>{renderInput(f, disabled)}</div>
       </div>
     );
   }
@@ -420,6 +333,20 @@ export function ConfigPage() {
             {saving ? t("common.saving") : t("config.saveChanges")}
           </Button>
         </div>
+      </div>
+
+      {/* Hint pointing to AI & Routing */}
+      <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-sidebar)]/50 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[12px] text-[var(--fg-secondary)]">
+        <div className="flex items-center gap-2">
+          <Network className="h-4 w-4 text-[var(--accent-info)] shrink-0" />
+          <span>{t("config.routingMovedHint")}</span>
+        </div>
+        <a
+          href="#/routing"
+          className="font-medium text-[var(--accent-info)] hover:underline no-underline whitespace-nowrap"
+        >
+          {t("config.openRouting")} →
+        </a>
       </div>
 
       {/* Feedback banners */}
@@ -458,23 +385,9 @@ export function ConfigPage() {
         </div>
       ) : null}
 
-      {/* Agent Profiles Card + 5 Semantic Editable Domain Cards */}
+      {/* Semantic Editable Domain Cards */}
       {cfg.data ? (
         <>
-          <Card>
-            <CardHeader
-              title={t("config.agentProfilesTitle")}
-              subtitle={t("config.agentProfilesDesc")}
-            />
-            <CardBody>
-              <AgentProfilesEditor
-                profiles={(draft["agent_profiles"] as Record<string, AgentProfileSpec> | undefined) ?? {}}
-                disabled={saving}
-                onChange={(nextProfiles) => setDraft((d) => ({ ...d, agent_profiles: nextProfiles }))}
-              />
-            </CardBody>
-          </Card>
-
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {DOMAIN_GROUPS.map((group) => {
               const commonFields = group.fields.filter((f) => !f.advanced);
@@ -483,26 +396,7 @@ export function ConfigPage() {
 
               return (
                 <Card key={group.id}>
-                  <CardHeader
-                    title={t(group.titleKey)}
-                    actions={
-                      group.id === "models_review" ? (
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          disabled={saving || syncingTasks}
-                          onClick={() => setSyncDialogOpen(true)}
-                        >
-                          {syncingTasks ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                          ) : (
-                            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                          )}
-                          {t("config.syncAllTasks")}
-                        </Button>
-                      ) : undefined
-                    }
-                  />
+                  <CardHeader title={t(group.titleKey)} />
                   <CardBody className="p-0 divide-y divide-[var(--border-subtle)]">
                     {commonFields.map((f) => renderFieldRow(f, editablePatch, saving, true))}
                     {advancedFields.length > 0 ? (
@@ -682,23 +576,6 @@ export function ConfigPage() {
         onDiscard={discardEditable}
         onSave={saveEditable}
       />
-
-      {/* Sync All Tasks Confirmation Dialog */}
-      <ConfirmDialog
-        open={syncDialogOpen}
-        onOpenChange={setSyncDialogOpen}
-        title={t("config.syncAllTasksTitle")}
-        description={t("config.syncAllTasksDesc")}
-        confirmLabel={t("config.syncAllTasksConfirm")}
-        busy={syncingTasks}
-        onConfirm={syncAllTasks}
-      >
-        {Object.keys(editablePatch).length > 0 ? (
-          <div className="rounded-md border border-[var(--status-warn-fg)]/35 bg-[var(--status-warn-bg)] px-3 py-2 text-[12px] text-[var(--status-warn-fg)]">
-            {t("config.syncAllTasksUnsavedHint")}
-          </div>
-        ) : null}
-      </ConfirmDialog>
     </section>
   );
 }

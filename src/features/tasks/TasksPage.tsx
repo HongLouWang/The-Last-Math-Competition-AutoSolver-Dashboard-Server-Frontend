@@ -155,7 +155,10 @@ export function TasksPage() {
         header: t("tasks.colProver"),
         className: "font-mono-tabular text-[12px] text-[var(--fg-secondary)] max-w-[220px] truncate",
         render: (task) => {
-          const text = formatProver(task.prover_provider, task.prover_model);
+          const text = formatProver(
+            task.last_prover_provider_id ?? task.prover_provider ?? null,
+            task.last_prover_model ?? task.prover_model ?? null
+          );
           return <span title={text}>{text}</span>;
         },
       },
@@ -360,7 +363,12 @@ export function TasksPage() {
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] font-mono-tabular text-[var(--fg-secondary)]">
-                  <span className="truncate">{formatProver(task.prover_provider, task.prover_model)}</span>
+                  <span className="truncate">
+                    {formatProver(
+                      task.last_prover_provider_id ?? task.prover_provider ?? null,
+                      task.last_prover_model ?? task.prover_model ?? null
+                    )}
+                  </span>
                   <span>{formatElapsed(task.created_at, task.finished_at)}</span>
                 </div>
 

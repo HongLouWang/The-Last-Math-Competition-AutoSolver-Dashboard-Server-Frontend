@@ -170,6 +170,13 @@ describe("ThemeProvider and I18nProvider", () => {
       expect(zhMessages[key].trim().length, `Empty zh message for key: ${key}`).toBeGreaterThan(0);
     }
 
+    expect(Object.keys(enMessages).sort()).toEqual(Object.keys(zhMessages).sort());
+    expect(enMessages["nav.routing"]).toBe("AI & Routing");
+    expect(zhMessages["nav.routing"]).toBe("模型与路由");
+    expect(enMessages["nav.github"]).toBe("GitHub");
+    expect(enMessages["routing.priceCacheWrite30m"]).toBe("30m Cache Write");
+    expect(enMessages["routing.priceCacheWrite12h"]).toBe("12h Cache Write");
+
     expect(ENUM_ZH_LABELS.READY_TO_SUBMIT).toBe("待审批");
     expect(ENUM_ZH_LABELS.PROVING).toBe("证明中");
     expect(ENUM_ZH_LABELS.available).toBe("待领取");

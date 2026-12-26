@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { EventItem, EventsListPayload, RoleFallbackSpec } from "../types";
+import type { EventItem, EventsListPayload, ProfileItem } from "../types";
 import { buildGithubProofLinks } from "./githubLinks";
 
 describe("buildGithubProofLinks & Stage 1 types", () => {
@@ -53,8 +53,18 @@ describe("buildGithubProofLinks & Stage 1 types", () => {
       ts: "2026-12-25T00:00:00Z",
     };
     const list: EventsListPayload = { items: [ev], next_after_id: 10 };
-    const spec: RoleFallbackSpec = { cli: "codex", model: "gpt-5.4", effort: "high" };
+    const spec: ProfileItem = {
+      name: "codex-main",
+      coding_agent: "codex",
+      provider_id: "codex_sub",
+      provider_kind: "subscription",
+      model_id: "gpt-5.4",
+      thinking_effort: "high",
+      description: null,
+      allowed_accounts: [],
+      referenced_by_roles: ["prover"],
+    };
     expect(list.next_after_id).toBe(10);
-    expect(spec.cli).toBe("codex");
+    expect(spec.coding_agent).toBe("codex");
   });
 });

@@ -1,1 +1,5 @@
-export { AccountsPage } from "../features/accounts/AccountsPage";
+import { RoutingPage } from "../features/routing/RoutingPage";
+
+export function AccountsPage() {
+  return <RoutingPage defaultTab="accounts" />;
+}

@@ -142,9 +142,11 @@ describe("Stage 3 Task 3: Task artifacts, agent trace, actions, and Problem unpr
               {
                 id: "acc-1",
                 name: "glm-1",
-                provider: "zcode",
+                provider_id: "zai_sub",
+                provider_kind: "subscription",
+                auth_method: "cli_oauth",
+                compatible_agents: ["zcode"],
                 subject: "user@example.com",
-                roles: ["prover"],
                 priority: 1,
                 status: "active",
                 status_reason: null,
@@ -158,9 +160,11 @@ describe("Stage 3 Task 3: Task artifacts, agent trace, actions, and Problem unpr
               {
                 id: "acc-2",
                 name: "codex-2",
-                provider: "codex",
+                provider_id: "codex_sub",
+                provider_kind: "subscription",
+                auth_method: "cli_oauth",
+                compatible_agents: ["codex"],
                 subject: "user2@example.com",
-                roles: ["prover"],
                 priority: 2,
                 status: "active",
                 status_reason: null,
@@ -176,8 +180,56 @@ describe("Stage 3 Task 3: Task artifacts, agent trace, actions, and Problem unpr
           { status: 200 }
         );
       }
-      if (url.endsWith(`/api/v1/tasks/${TASK_ID}/rebind-account`) && method === "POST") {
-        return new Response(JSON.stringify({ id: TASK_ID, account: "glm-1" }), { status: 200 });
+      if (url.endsWith("/api/v1/profiles")) {
+        return new Response(
+          JSON.stringify({
+            items: [
+              {
+                name: "zcode-glm-max",
+                coding_agent: "zcode",
+                provider_id: "zai_sub",
+                provider_kind: "subscription",
+                model_id: "GLM-5.4",
+                thinking_effort: "max",
+                description: null,
+                allowed_accounts: [],
+                referenced_by_roles: ["prover"],
+              },
+            ],
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.endsWith("/api/v1/accounts")) {
+        return new Response(
+          JSON.stringify({
+            mode: "managed",
+            accounts: [
+              {
+                id: "acc-1",
+                name: "glm-1",
+                provider_id: "zai_sub",
+                provider_kind: "subscription",
+                auth_method: "cli_oauth",
+                compatible_agents: ["zcode"],
+                subject: null,
+                priority: 100,
+                status: "active",
+                status_reason: null,
+                cooldown_until: null,
+                consecutive_rate_limits: 0,
+                max_concurrent: 2,
+                active_leases: 0,
+                token_expires_at: null,
+                created_at: null,
+              },
+            ],
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.endsWith(`/api/v1/tasks/${TASK_ID}/pin`) && method === "POST") {
+        return new Response(JSON.stringify({ id: TASK_ID, pinned_profile_name: "zcode-glm-max", pinned_account_id: "acc-1" }), { status: 200 });
       }
       if (url.includes(`/api/v1/tasks/${TASK_ID}/artifacts?source=workspace`)) {
         return new Response(
@@ -253,6 +305,11 @@ describe("Stage 3 Task 3: Task artifacts, agent trace, actions, and Problem unpr
                 failure_code: null,
                 input_tokens: 1500,
                 output_tokens: 420,
+                cache_hit_tokens: 300,
+                cache_miss_tokens: 1200,
+                cache_write_30m_tokens: 500,
+                cache_write_12h_tokens: 250,
+                cost_usd: 0.425,
                 started_at: "2026-12-25T04:00:00Z",
                 ended_at: "2026-12-25T04:05:00Z",
                 archived: true,
@@ -307,6 +364,11 @@ describe("Stage 3 Task 3: Task artifacts, agent trace, actions, and Problem unpr
               failure_code: null,
               input_tokens: 1500,
               output_tokens: 420,
+              cache_hit_tokens: 300,
+              cache_miss_tokens: 1200,
+              cache_write_30m_tokens: 500,
+              cache_write_12h_tokens: 250,
+              cost_usd: 0.425,
               started_at: "2026-12-25T04:00:00Z",
               ended_at: "2026-12-25T04:05:00Z",
               archived: true,
@@ -397,9 +459,10 @@ describe("Stage 3 Task 3: Task artifacts, agent trace, actions, and Problem unpr
 
     const view = render(wrap(<TaskDetailPage id={TASK_ID} />));
 
-    // Default tab is Pipeline; Resume Task and Rebind Account buttons appear for PAUSED_MANUAL + alive=false
+    // Default tab is Pipeline; Resume Task and Pin / Unpin buttons appear for PAUSED_MANUAL + alive=false
     await waitFor(() => expect(screen.getByRole("button", { name: "Resume Task" })).toBeInTheDocument());
-    expect(screen.getByRole("button", { name: "Rebind Account" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Pin / Unpin" })).toBeInTheDocument();
+    expect(screen.getByText("Soft Affinity")).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /Pipeline/i })).toHaveAttribute("aria-selected", "true");
 
     // Resume Task confirm flow -> POST /api/v1/tasks/:id/resume
@@ -412,21 +475,19 @@ describe("Stage 3 Task 3: Task artifacts, agent trace, actions, and Problem unpr
       ).toBe(true)
     );
 
-    // Rebind Account flow -> loads GET /api/v1/accounts?role=prover and posts POST /api/v1/tasks/:id/rebind-account
-    fireEvent.click(screen.getByRole("button", { name: "Rebind Account" }));
-    await waitFor(() =>
-      expect(calls.some((c) => c.url.includes("/api/v1/accounts?role=prover") && c.method === "GET")).toBe(true)
-    );
-    const glmOption = await screen.findByRole("radio", { name: /^glm-1/i });
-    fireEvent.click(glmOption);
-    fireEvent.click(screen.getByRole("button", { name: "Apply Rebind" }));
+    // Pin Task flow -> loads GET /api/v1/profiles and posts POST /api/v1/tasks/:id/pin
+    fireEvent.click(screen.getByRole("button", { name: "Pin / Unpin" }));
+    await screen.findByRole("option", { name: /glm-1/i });
+    const acctSelect = screen.getByLabelText("Optional Specific Account");
+    fireEvent.change(acctSelect, { target: { value: "glm-1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Pin Task" }));
     await waitFor(() =>
       expect(
         calls.some(
           (c) =>
-            c.url.endsWith(`/api/v1/tasks/${TASK_ID}/rebind-account`) &&
+            c.url.endsWith(`/api/v1/tasks/${TASK_ID}/pin`) &&
             c.method === "POST" &&
-            c.body === JSON.stringify({ account: "glm-1" })
+            c.body === JSON.stringify({ profile_name: "zcode-glm-max", account_name: "glm-1" })
         )
       ).toBe(true)
     );
@@ -463,12 +524,15 @@ describe("Stage 3 Task 3: Task artifacts, agent trace, actions, and Problem unpr
     fireEvent.click(screen.getByRole("button", { name: /submission\/lean\/Main\.lean/i }));
     await waitFor(() => expect(revokeObjectURLSpy).toHaveBeenCalledWith("blob:http://localhost/mock-pdf-1"));
 
-    // Switch to Agent Trace tab -> syncs ?tab=trace, renders runs including unarchived run 102
+    // Switch to Agent Trace tab -> syncs ?tab=trace, renders runs including unarchived run 102 and 6-bucket cache/cost
     clickRadixTab(screen.getByRole("tab", { name: /Agent Trace/i }));
     await waitFor(() => expect(screen.getByText("Analyze subgroup divisibility step")).toBeInTheDocument());
     expect(window.location.hash).toContain("tab=trace");
     expect(screen.getByText("lake build Main")).toBeInTheDocument();
     expect(screen.getByText("Unarchived")).toBeInTheDocument();
+    expect(screen.getAllByText("$0.4250").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("30m Cache Write").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("12h Cache Write").length).toBeGreaterThan(0);
 
     // Filter steps by kind chip "thinking"
     fireEvent.click(screen.getByRole("button", { name: "thinking" }));

@@ -642,7 +642,8 @@ describe("Stage 3 Task 4: Context search, System health/sessions, Activity audit
       "Pull Requests",
       "Context",
       "Activity",
-      "Accounts",
+      "AI & Routing",
+      "GitHub",
       "Rework",
       "System",
       "Config",
@@ -651,12 +652,12 @@ describe("Stage 3 Task 4: Context search, System health/sessions, Activity audit
     expect(within(nav).getByRole("link", { name: "Context" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByText("Enter keywords to search across archived agent transcripts.")).toBeInTheDocument();
 
-    // Navigate to #/accounts
-    fireEvent.click(within(nav).getByRole("link", { name: "Accounts" }));
+    // Navigate to #/routing
+    fireEvent.click(within(nav).getByRole("link", { name: "AI & Routing" }));
     await waitFor(() =>
-      expect(within(nav).getByRole("link", { name: "Accounts" })).toHaveAttribute("aria-current", "page")
+      expect(within(nav).getByRole("link", { name: "AI & Routing" })).toHaveAttribute("aria-current", "page")
     );
-    await waitFor(() => expect(screen.getByText("Single-Account Mode")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("heading", { name: "AI & Routing" })).toBeInTheDocument());
 
     // Navigate to #/system
     fireEvent.click(within(nav).getByRole("link", { name: "System" }));

@@ -61,16 +61,29 @@ interface TokenMetrics {
   output_tokens?: number | null;
   cache_hit_tokens?: number | null;
   cache_miss_tokens?: number | null;
+  cache_write_30m_tokens?: number | null;
+  cache_write_12h_tokens?: number | null;
+  cost_usd?: number | null;
+}
+
+export function formatCostUsd(cost: number | null | undefined): string | null {
+  if (cost === null || cost === undefined || !Number.isFinite(cost) || cost <= 0) return null;
+  return cost < 1 ? `$${cost.toFixed(4)}` : `$${cost.toFixed(2)}`;
 }
 
 function formatTokenTitle(metrics: TokenMetrics, t: (key: any) => string): string | undefined {
   if (metrics.input_tokens == null && metrics.output_tokens == null) return undefined;
-  return [
+  const lines = [
     `${t("taskDetail.traceTokenInput")}: ${formatCount(metrics.input_tokens)}`,
     `${t("taskDetail.traceTokenOutput")}: ${formatCount(metrics.output_tokens)}`,
     `${t("taskDetail.traceTokenCacheHit")}: ${formatCount(metrics.cache_hit_tokens)}`,
     `${t("taskDetail.traceTokenCacheMiss")}: ${formatCount(metrics.cache_miss_tokens)}`,
-  ].join("\n");
+    `${t("taskDetail.traceTokenCacheWrite30m")}: ${formatCount(metrics.cache_write_30m_tokens)}`,
+    `${t("taskDetail.traceTokenCacheWrite12h")}: ${formatCount(metrics.cache_write_12h_tokens)}`,
+  ];
+  const costStr = formatCostUsd(metrics.cost_usd);
+  if (costStr) lines.push(`${t("taskDetail.traceCostUsd")}: ${costStr}`);
+  return lines.join("\n");
 }
 
 function formatTotalTokensLabel(metrics: TokenMetrics, unit: string, emptyLabel: string): string {
@@ -98,18 +111,24 @@ function TokenUsageBadge({
     return emptyLabel ? <span className="font-mono-tabular text-[11px] text-[var(--fg-muted)]">{emptyLabel}</span> : null;
   }
   const total = (metrics.input_tokens ?? 0) + (metrics.output_tokens ?? 0);
+  const costLabel = formatCostUsd(metrics.cost_usd);
   const alignClass = align === "left" ? "left-0" : "right-0";
   return (
-    <span className="relative inline-flex items-center group" tabIndex={0}>
+    <span className="relative inline-flex items-center gap-1.5 group" tabIndex={0}>
       <span className="inline-flex items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono-tabular text-[11px] text-[var(--fg-secondary)] cursor-help hover:border-[var(--accent-info)]/60 hover:text-[var(--fg-primary)] transition-colors">
         <Coins className="h-3 w-3 text-[var(--fg-muted)] shrink-0" aria-hidden="true" />
         <span>
           {total.toLocaleString()} {t("taskDetail.traceTokensUnit")}
         </span>
       </span>
+      {costLabel ? (
+        <span className="inline-flex items-center rounded border border-[var(--status-ok-fg)]/35 bg-[var(--status-ok-bg)] px-1.5 py-0.5 font-mono-tabular text-[11px] font-semibold text-[var(--status-ok-fg)]">
+          {costLabel}
+        </span>
+      ) : null}
       <span
         role="tooltip"
-        className={`pointer-events-none invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 transition-opacity duration-150 absolute top-full ${alignClass} z-30 mt-1.5 w-56 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5 shadow-lg text-[11px] font-mono-tabular text-[var(--fg-primary)]`}
+        className={`pointer-events-none invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 transition-opacity duration-150 absolute top-full ${alignClass} z-30 mt-1.5 w-64 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5 shadow-lg text-[11px] font-mono-tabular text-[var(--fg-primary)]`}
       >
         <span className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1">
           <span className="text-[var(--fg-secondary)]">{t("taskDetail.traceTokenInput")}</span>
@@ -120,6 +139,16 @@ function TokenUsageBadge({
           <span className="text-right font-semibold">{formatCount(metrics.cache_hit_tokens)}</span>
           <span className="text-[var(--fg-secondary)]">{t("taskDetail.traceTokenCacheMiss")}</span>
           <span className="text-right font-semibold">{formatCount(metrics.cache_miss_tokens)}</span>
+          <span className="text-[var(--fg-secondary)]">{t("taskDetail.traceTokenCacheWrite30m")}</span>
+          <span className="text-right font-semibold">{formatCount(metrics.cache_write_30m_tokens)}</span>
+          <span className="text-[var(--fg-secondary)]">{t("taskDetail.traceTokenCacheWrite12h")}</span>
+          <span className="text-right font-semibold">{formatCount(metrics.cache_write_12h_tokens)}</span>
+          {costLabel ? (
+            <>
+              <span className="text-[var(--fg-secondary)]">{t("taskDetail.traceCostUsd")}</span>
+              <span className="text-right font-semibold text-[var(--status-ok-fg)]">{costLabel}</span>
+            </>
+          ) : null}
         </span>
       </span>
     </span>
@@ -505,8 +534,13 @@ export function AgentTracePane({
                     {run.account_name ? <span className="text-[var(--fg-muted)]">{run.account_name}</span> : null}
                   </div>
                   <div className="flex items-center justify-between gap-2 text-[11px] font-mono-tabular text-[var(--fg-muted)]">
-                    <span title={formatTokenTitle(run, t)}>
-                      {formatTotalTokensLabel(run, t("taskDetail.traceTokensUnit"), t("taskDetail.traceNoTokens"))}
+                    <span title={formatTokenTitle(run, t)} className="inline-flex items-center gap-1.5">
+                      <span>{formatTotalTokensLabel(run, t("taskDetail.traceTokensUnit"), t("taskDetail.traceNoTokens"))}</span>
+                      {formatCostUsd(run.cost_usd) ? (
+                        <span className="font-semibold text-[var(--status-ok-fg)]">
+                          {formatCostUsd(run.cost_usd)}
+                        </span>
+                      ) : null}
                     </span>
                     <span className="inline-flex items-center gap-2 shrink-0">
                       {(() => {

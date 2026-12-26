@@ -60,15 +60,20 @@ export interface QuotaRoleInfo {
 
 export interface QuotaAccountItem {
   name: string;
-  provider: string;
+  provider_id: string;
+  provider_kind: ProviderKind;
+  auth_method?: AuthMethod;
   status: string;
-  roles: string[];
   active_leases: number;
   max_concurrent: number;
   day_tokens?: number;
   daily_token_limit?: number | null;
   week_tokens?: number;
   weekly_token_limit?: number | null;
+  day_cost_usd?: number;
+  week_cost_usd?: number;
+  daily_budget_usd?: number | null;
+  weekly_budget_usd?: number | null;
   readings: QuotaReading[];
 }
 
@@ -145,7 +150,9 @@ export interface ProblemTaskSummary {
   state: string;
   outcome: string | null;
   round: number;
-  prover_model: string | null;
+  last_prover_model?: string | null;
+  pinned_profile_name?: string | null;
+  prover_model?: string | null;
   submit_approved: boolean;
   rework_of_submission_id: number | null;
   pause_reason: string | null;
@@ -170,10 +177,19 @@ export interface TaskListItem {
   state: string;
   outcome: string | null;
   round: number;
+  affinity_account_id?: string | null;
+  affinity_provider_id?: string | null;
+  affinity_coding_agent?: string | null;
+  affinity_session_id?: string | null;
+  pinned_profile_name?: string | null;
+  pinned_account_id?: string | null;
+  last_prover_provider_id?: string | null;
+  last_prover_coding_agent?: string | null;
+  last_prover_model?: string | null;
   prover_agent_profile?: string | null;
   prover_coding_agent?: string | null;
-  prover_provider: string | null;
-  prover_model: string | null;
+  prover_provider?: string | null;
+  prover_model?: string | null;
   prover_thinking_effort?: string | null;
   submit_approved: boolean;
   rework_of_submission_id: number | null;
@@ -359,36 +375,187 @@ export function agyModelHasTierSuffix(model: string): boolean {
   return AGY_TIER_SUFFIX_RE.test(model.trim());
 }
 
-export interface AgentProfileSpec {
+export type ProviderKind = "subscription" | "metered_api";
+
+export type WireProtocol =
+  | "agy"
+  | "claude_sub"
+  | "codex_sub"
+  | "zai_sub"
+  | "minimax_sub"
+  | "openai_chat"
+  | "openai_responses"
+  | "anthropic_messages"
+  | "gemini";
+
+export const METERED_WIRE_PROTOCOLS: readonly WireProtocol[] = [
+  "openai_chat",
+  "openai_responses",
+  "anthropic_messages",
+  "gemini",
+] as const;
+
+export type AuthMethod = "cli_oauth" | "coding_plan_key" | "api_key";
+
+export type ReviewIndependence = "distinct_provider" | "distinct_model" | "none";
+
+export type RoleName = "triage" | "prover" | "reviewer" | "rework";
+
+export const ROLE_NAMES: readonly RoleName[] = ["triage", "prover", "reviewer", "rework"] as const;
+
+export const SELECTION_POLICIES = [
+  "earliest_reset_balanced",
+  "most_headroom",
+  "priority_drain",
+] as const;
+
+export interface ProviderModelItem {
+  provider_id: string;
+  model_id: string;
+  display_name: string | null;
+  input_per_1m_usd: number | null;
+  output_per_1m_usd: number | null;
+  cache_hit_per_1m_usd: number | null;
+  cache_miss_per_1m_usd: number | null;
+  cache_write_30m_per_1m_usd: number | null;
+  cache_write_12h_per_1m_usd: number | null;
+  source: string;
+}
+
+export interface ProviderItem {
+  id: string;
+  display_name: string;
+  kind: ProviderKind;
+  is_builtin: boolean;
+  protocol: WireProtocol | string;
+  base_url: string | null;
+  custom_headers: Record<string, string>;
+  enabled: boolean;
+  created_at?: string | null;
+  updated_at?: string | null;
+  models: ProviderModelItem[];
+  accounts_count: number;
+  profiles_count: number;
+}
+
+export interface ProvidersListPayload {
+  items: ProviderItem[];
+}
+
+export interface ProviderDiscoverModelsPayload {
+  discovered: string[];
+  added_count: number;
+  models: ProviderModelItem[];
+}
+
+export interface MeteredProviderPresetModel {
+  model_id: string;
+  display_name?: string | null;
+  input_per_1m_usd?: number | null;
+  output_per_1m_usd?: number | null;
+  cache_hit_per_1m_usd?: number | null;
+  cache_miss_per_1m_usd?: number | null;
+  cache_write_30m_per_1m_usd?: number | null;
+  cache_write_12h_per_1m_usd?: number | null;
+}
+
+export interface MeteredProviderPreset {
+  preset_id: string;
+  id: string;
+  display_name: string;
+  kind: "metered_api";
+  protocol: WireProtocol;
+  base_url: string;
+  custom_headers: Record<string, string>;
+  models: MeteredProviderPresetModel[];
+}
+
+export interface RoutingCapabilitiesPayload {
+  coding_agents: CodingAgentId[];
+  open_coding_agents: CodingAgentId[];
+  native_thinking_efforts: Record<CodingAgentId, string[]>;
+  agy_tier_suffixes: string[];
+  builtin_proprietary_locks: Partial<Record<CodingAgentId, string>>;
+  builtin_providers: Array<Omit<ProviderItem, "models" | "accounts_count" | "profiles_count">>;
+  metered_presets: MeteredProviderPreset[];
+}
+
+export interface ProfileItem {
+  name: string;
   coding_agent: CodingAgentId;
-  account_provider: AgentAccountProviderId;
-  model: string;
+  provider_id: string;
+  provider_kind: ProviderKind;
+  model_id: string;
   thinking_effort: string | null;
-  disable_thinking_effort: boolean;
-  accounts: string[];
+  description: string | null;
+  allowed_accounts: string[];
+  referenced_by_roles: string[];
 }
 
-export interface RoleFallbackSpec {
-  cli: AgentCliId;
-  model: string;
-  reasoning_level?: string | null;
-  effort?: string | null;
+export interface ProfilesListPayload {
+  items: ProfileItem[];
 }
 
-export type RoleFallbackEntry = string | RoleFallbackSpec;
+export interface RoleRouteItem {
+  role: RoleName;
+  enabled: boolean;
+  follow_role: RoleName | null;
+  steps: string[];
+  effective_steps: string[];
+  selection_policy: string;
+  weekly_min: number;
+  five_hour_min: number;
+  timeout_hours: number;
+  extra_options: Record<string, unknown>;
+  available_slots: number;
+}
+
+export interface RolesListPayload {
+  items: RoleRouteItem[];
+}
+
+export interface GitHubAccountItem {
+  id: string;
+  name: string;
+  github_id: string;
+  fork_repo: string | null;
+  can_sync: boolean;
+  can_submit: boolean;
+  priority: number;
+  max_concurrent: number;
+  active_leases: number;
+  min_remaining_ratio: number;
+  status: string;
+  status_reason: string | null;
+  cooldown_until: string | null;
+  rate_limit_remaining: number | null;
+  rate_limit_limit: number | null;
+  rate_limit_reset_at: string | null;
+  last_checked_at: string | null;
+  last_used_at: string | null;
+  created_at: string | null;
+}
+
+export interface GitHubAccountsListPayload {
+  upstream_repo: string;
+  items: GitHubAccountItem[];
+}
+
+export interface GitHubTestPayload {
+  ok: boolean;
+  login?: string | null;
+  rate_limit_remaining?: number | null;
+  rate_limit_limit?: number | null;
+  rate_limit_reset_at?: string | null;
+  fork_accessible?: boolean | null;
+  message: string;
+}
 
 export interface AccountReading {
   provider?: string;
   window: string;
   remaining: number | null;
   reset_at: string | null;
-}
-
-export interface AccountPricing {
-  input_per_1m_usd?: number;
-  output_per_1m_usd?: number;
-  cache_hit_per_1m_usd?: number;
-  cache_miss_per_1m_usd?: number;
 }
 
 export interface AccountTestConnectionPayload {
@@ -403,11 +570,12 @@ export interface AccountTestConnectionPayload {
 export interface AccountSummary {
   id: string;
   name: string;
-  provider: string;
-  is_api_key?: boolean;
-  compatible_agents?: string[];
+  provider_id: string;
+  provider_kind: ProviderKind;
+  auth_method: AuthMethod;
+  region?: "cn" | "global" | null;
+  compatible_agents: string[];
   subject: string | null;
-  roles: string[];
   priority: number;
   status: string;
   status_reason: string | null;
@@ -420,7 +588,6 @@ export interface AccountSummary {
   daily_token_limit?: number | null;
   weekly_token_limit?: number | null;
   daily_request_limit?: number | null;
-  pricing?: AccountPricing;
   daily_budget_usd?: number | null;
   weekly_budget_usd?: number | null;
   day_cost_usd?: number;
@@ -462,6 +629,16 @@ export interface AccountsImportAmbientPayload {
   mode: "single_account" | "managed";
   imported: AccountSummary[];
   count: number;
+  github_imported?: Array<{
+    id: string;
+    name: string;
+    github_id: string;
+    fork_repo: string | null;
+    can_sync: boolean;
+    can_submit: boolean;
+    status: string;
+  }>;
+  github_count?: number;
 }
 
 export interface AccountsRefreshAllPayload {
@@ -472,7 +649,7 @@ export interface AccountsRefreshAllPayload {
 
 export interface AccountLoginSessionPayload {
   session_id: string;
-  provider: AccountProviderId;
+  provider: string;
   account_name: string;
   state: "running" | "succeeded" | "failed" | "cancelled" | "timed_out";
   auth_url: string | null;
@@ -521,7 +698,12 @@ export interface AgentRunSummary {
   round_n: number | null;
   account_id: string | null;
   account_name: string | null;
+  account_name_snapshot?: string | null;
+  provider_id?: string | null;
   agent: string;
+  agent_profile?: string | null;
+  model?: string | null;
+  thinking_effort?: string | null;
   role: string;
   session_id: string | null;
   exit_code: number | null;
@@ -532,6 +714,9 @@ export interface AgentRunSummary {
   output_tokens: number | null;
   cache_hit_tokens?: number | null;
   cache_miss_tokens?: number | null;
+  cache_write_30m_tokens?: number | null;
+  cache_write_12h_tokens?: number | null;
+  cost_usd?: number | null;
   started_at: string | null;
   ended_at: string | null;
   archived: boolean;
@@ -539,6 +724,8 @@ export interface AgentRunSummary {
   live?: boolean;
   step_count: number;
 }
+
+export type CtxRunItem = AgentRunSummary;
 
 export interface AgentRunsPayload {
   items: AgentRunSummary[];
@@ -559,7 +746,11 @@ export interface AgentStepItem {
   output_tokens?: number | null;
   cache_hit_tokens?: number | null;
   cache_miss_tokens?: number | null;
+  cache_write_30m_tokens?: number | null;
+  cache_write_12h_tokens?: number | null;
 }
+
+export type CtxStepItem = AgentStepItem;
 
 export interface AgentStepsPayload {
   run: AgentRunSummary;
