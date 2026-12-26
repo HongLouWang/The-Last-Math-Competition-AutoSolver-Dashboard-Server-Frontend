@@ -14,6 +14,7 @@ export interface AccountLimitsDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSaved: () => void;
+  mode?: "edit" | "limits";
 }
 
 function fractionToPercentString(val: number | null | undefined): string {
@@ -74,7 +75,13 @@ export function isApiKeyAccountSummary(account: AccountSummary | null | undefine
   return ["openai_compat", "anthropic_compat", "gemini_api"].includes(account.provider);
 }
 
-export function AccountLimitsDialog({ account, open, onOpenChange, onSaved }: AccountLimitsDialogProps) {
+export function AccountLimitsDialog({
+  account,
+  open,
+  onOpenChange,
+  onSaved,
+  mode = "limits",
+}: AccountLimitsDialogProps) {
   const { t } = useI18n();
   const { pushToast } = useToast();
 
@@ -92,6 +99,9 @@ export function AccountLimitsDialog({ account, open, onOpenChange, onSaved }: Ac
   const [priceCacheMiss, setPriceCacheMiss] = useState("");
   const [dailyBudgetUsd, setDailyBudgetUsd] = useState("");
   const [weeklyBudgetUsd, setWeeklyBudgetUsd] = useState("");
+  const [baseUrl, setBaseUrl] = useState("");
+  const [wireApi, setWireApi] = useState<"chat_completions" | "responses">("chat_completions");
+  const [region, setRegion] = useState<"global" | "cn">("global");
   const [modelsCsv, setModelsCsv] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -125,6 +135,9 @@ export function AccountLimitsDialog({ account, open, onOpenChange, onSaved }: Ac
 
     const metaModels = account.metadata?.models;
     setModelsCsv(Array.isArray(metaModels) ? metaModels.join(", ") : "");
+    setBaseUrl(typeof account.metadata?.base_url === "string" ? account.metadata.base_url : "");
+    setWireApi(account.metadata?.wire_api === "responses" ? "responses" : "chat_completions");
+    setRegion(account.metadata?.region === "cn" ? "cn" : "global");
   }, [open, account]);
 
   function toggleRole(role: string) {
@@ -156,7 +169,7 @@ export function AccountLimitsDialog({ account, open, onOpenChange, onSaved }: Ac
       if (pOut !== null) pricing.output_per_1m_usd = pOut;
       if (pHit !== null) pricing.cache_hit_per_1m_usd = pHit;
       if (pMiss !== null) pricing.cache_miss_per_1m_usd = pMiss;
-      payload.pricing = pricing;
+      payload.pricing = Object.values(pricing).some((v) => v > 0) ? pricing : {};
       payload.daily_budget_usd = parseOptionalUsdBudget(dailyBudgetUsd);
       payload.weekly_budget_usd = parseOptionalUsdBudget(weeklyBudgetUsd);
     } else {
@@ -171,6 +184,13 @@ export function AccountLimitsDialog({ account, open, onOpenChange, onSaved }: Ac
         .split(",")
         .map((s) => s.trim())
         .filter(Boolean);
+      payload.base_url = baseUrl.trim() || null;
+      if (account.provider === "openai_compat") {
+        payload.wire_api = wireApi;
+      }
+      if (account.provider === "zai" || account.provider === "minimax") {
+        payload.region = region;
+      }
     }
 
     setSaving(true);
@@ -205,7 +225,9 @@ export function AccountLimitsDialog({ account, open, onOpenChange, onSaved }: Ac
           <div className="flex items-start justify-between gap-3">
             <div>
               <Dialog.Title className="m-0 text-[15px] leading-5 font-semibold text-[var(--fg-primary)]">
-                {t("accounts.limitsTitle", { name: account?.name ?? "" })}
+                {mode === "edit"
+                  ? t("accounts.editTitle", { name: account?.name ?? "" })
+                  : t("accounts.limitsTitle", { name: account?.name ?? "" })}
               </Dialog.Title>
               <Dialog.Description className="m-0 mt-1 text-[12px] leading-4 text-[var(--fg-secondary)]">
                 {isApiKey ? t("accounts.limitsApiKeyHint") : t("accounts.limitsBlankHint")}
@@ -278,8 +300,13 @@ export function AccountLimitsDialog({ account, open, onOpenChange, onSaved }: Ac
               {isApiKey ? (
                 <>
                   <div className="sm:col-span-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-sidebar)]/40 p-3 flex flex-col gap-2.5">
-                    <div className="text-[12px] font-medium text-[var(--fg-primary)]">
-                      {t("accounts.pricingSection")}
+                    <div className="flex items-baseline justify-between gap-2">
+                      <div className="text-[12px] font-medium text-[var(--fg-primary)]">
+                        {t("accounts.pricingSection")}
+                      </div>
+                      <div className="text-[11px] text-[var(--fg-muted)]">
+                        {t("accounts.pricingZeroHint")}
+                      </div>
                     </div>
                     <div className="grid grid-cols-2 gap-2.5">
                       <label className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)]">
@@ -497,18 +524,71 @@ export function AccountLimitsDialog({ account, open, onOpenChange, onSaved }: Ac
               </div>
 
               {isOpenProvider ? (
-                <div className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)] sm:col-span-2">
-                  <label htmlFor="acct-limit-models">{t("accounts.fieldModels")}</label>
-                  <input
-                    id="acct-limit-models"
-                    type="text"
-                    disabled={saving}
-                    placeholder="deepseek-reasoner, GLM-5.4"
-                    value={modelsCsv}
-                    onChange={(e) => setModelsCsv(e.target.value)}
-                    className={inputClass}
-                  />
-                </div>
+                <>
+                  <div className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)] sm:col-span-2">
+                    <label htmlFor="acct-limit-base-url">{t("accounts.fieldBaseUrl")}</label>
+                    <input
+                      id="acct-limit-base-url"
+                      type="text"
+                      disabled={saving}
+                      placeholder={
+                        account?.provider === "openai_compat"
+                          ? "https://api.deepseek.com/v1"
+                          : account?.provider === "anthropic_compat"
+                            ? "https://api.anthropic.com"
+                            : "https://..."
+                      }
+                      value={baseUrl}
+                      onChange={(e) => setBaseUrl(e.target.value)}
+                      className={inputClass}
+                    />
+                  </div>
+
+                  {account?.provider === "openai_compat" ? (
+                    <div className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)] sm:col-span-2">
+                      <label htmlFor="acct-limit-wire-api">{t("accounts.fieldWireApi")}</label>
+                      <select
+                        id="acct-limit-wire-api"
+                        disabled={saving}
+                        value={wireApi}
+                        onChange={(e) => setWireApi(e.target.value as "chat_completions" | "responses")}
+                        className={inputClass}
+                      >
+                        <option value="chat_completions">chat_completions</option>
+                        <option value="responses">responses</option>
+                      </select>
+                    </div>
+                  ) : null}
+
+                  {account?.provider === "zai" || account?.provider === "minimax" ? (
+                    <div className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)] sm:col-span-2">
+                      <label htmlFor="acct-limit-region">{t("accounts.fieldRegion")}</label>
+                      <select
+                        id="acct-limit-region"
+                        disabled={saving}
+                        value={region}
+                        onChange={(e) => setRegion(e.target.value as "global" | "cn")}
+                        className={inputClass}
+                      >
+                        <option value="global">global</option>
+                        <option value="cn">cn</option>
+                      </select>
+                    </div>
+                  ) : null}
+
+                  <div className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)] sm:col-span-2">
+                    <label htmlFor="acct-limit-models">{t("accounts.fieldModels")}</label>
+                    <input
+                      id="acct-limit-models"
+                      type="text"
+                      disabled={saving}
+                      placeholder="deepseek-reasoner, GLM-5.4"
+                      value={modelsCsv}
+                      onChange={(e) => setModelsCsv(e.target.value)}
+                      className={inputClass}
+                    />
+                  </div>
+                </>
               ) : null}
             </div>
 

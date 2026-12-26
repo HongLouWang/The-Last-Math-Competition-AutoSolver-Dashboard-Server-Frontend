@@ -1,4 +1,4 @@
-import { KeyRound, RefreshCw, SlidersHorizontal, Trash2 } from "lucide-react";
+import { KeyRound, Pencil, RefreshCw, SlidersHorizontal, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ApiError, api } from "../../api/client";
 import { useResource } from "../../api/useResource";
@@ -46,6 +46,7 @@ export function AccountDetailSheet({ accountName, onClose, onMutated }: AccountD
   const [disableOpen, setDisableOpen] = useState(false);
   const [disableReason, setDisableReason] = useState("");
   const [limitsOpen, setLimitsOpen] = useState(false);
+  const [editDialogMode, setEditDialogMode] = useState<"edit" | "limits">("limits");
   const [reauthOpen, setReauthOpen] = useState(false);
   const [removeOpen, setRemoveOpen] = useState(false);
   const [forceRemoveOpen, setForceRemoveOpen] = useState(false);
@@ -221,7 +222,22 @@ export function AccountDetailSheet({ accountName, onClose, onMutated }: AccountD
                 variant="secondary"
                 size="sm"
                 disabled={actionBusy}
-                onClick={() => setLimitsOpen(true)}
+                onClick={() => {
+                  setEditDialogMode("edit");
+                  setLimitsOpen(true);
+                }}
+              >
+                <Pencil className="h-3.5 w-3.5" />
+                {t("accounts.edit")}
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={actionBusy}
+                onClick={() => {
+                  setEditDialogMode("limits");
+                  setLimitsOpen(true);
+                }}
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" />
                 {t("accounts.editLimits")}
@@ -556,10 +572,11 @@ export function AccountDetailSheet({ accountName, onClose, onMutated }: AccountD
         </label>
       </ConfirmDialog>
 
-      {/* Edit limits dialog */}
+      {/* Edit account / limits dialog */}
       <AccountLimitsDialog
         account={acct}
         open={limitsOpen}
+        mode={editDialogMode}
         onOpenChange={setLimitsOpen}
         onSaved={() => {
           reload();

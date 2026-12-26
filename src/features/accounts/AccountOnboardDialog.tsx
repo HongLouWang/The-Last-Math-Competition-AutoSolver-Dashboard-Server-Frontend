@@ -295,7 +295,7 @@ export function AccountOnboardDialog({
           if (pOut !== null) pricing.output_per_1m_usd = pOut;
           if (pHit !== null) pricing.cache_hit_per_1m_usd = pHit;
           if (pMiss !== null) pricing.cache_miss_per_1m_usd = pMiss;
-          if (Object.keys(pricing).length > 0) body.pricing = pricing;
+          if (Object.values(pricing).some((v) => v > 0)) body.pricing = pricing;
           const dB = parseNonNeg(dailyBudgetUsd);
           const wB = parseNonNeg(weeklyBudgetUsd);
           if (dB !== null && dB > 0) body.daily_budget_usd = dB;
@@ -602,8 +602,13 @@ export function AccountOnboardDialog({
                       </label>
 
                       <div className="pt-2 border-t border-[var(--border-subtle)] flex flex-col gap-2">
-                        <div className="text-[11px] font-medium text-[var(--fg-secondary)]">
-                          {t("accounts.pricingSection")}
+                        <div className="flex items-baseline justify-between gap-2">
+                          <div className="text-[11px] font-medium text-[var(--fg-secondary)]">
+                            {t("accounts.pricingSection")}
+                          </div>
+                          <div className="text-[10px] text-[var(--fg-muted)]">
+                            {t("accounts.pricingZeroHint")}
+                          </div>
                         </div>
                         <div className="grid grid-cols-2 gap-2">
                           <label className="flex flex-col gap-1 text-[11px] text-[var(--fg-secondary)]">
@@ -665,7 +670,7 @@ export function AccountOnboardDialog({
                               min={0}
                               step="any"
                               disabled={busy}
-                              placeholder="0 = unlimited"
+                              placeholder={t("accounts.zeroUnlimitedHint")}
                               value={dailyBudgetUsd}
                               onChange={(e) => setDailyBudgetUsd(e.target.value)}
                               className={inputClass}
@@ -678,7 +683,7 @@ export function AccountOnboardDialog({
                               min={0}
                               step="any"
                               disabled={busy}
-                              placeholder="0 = unlimited"
+                              placeholder={t("accounts.zeroUnlimitedHint")}
                               value={weeklyBudgetUsd}
                               onChange={(e) => setWeeklyBudgetUsd(e.target.value)}
                               className={inputClass}
