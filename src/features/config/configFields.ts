@@ -93,7 +93,6 @@ export const DOMAIN_GROUPS: DomainGroupDef[] = [
         type: "number",
         advanced: true,
       },
-      { path: "rework.enabled", labelKey: "rework.fieldEnabled", type: "boolean", advanced: true },
       {
         path: "rework.mode",
         labelKey: "rework.fieldApprovalMode",

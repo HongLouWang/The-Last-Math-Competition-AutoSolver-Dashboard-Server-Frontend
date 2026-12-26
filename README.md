@@ -58,6 +58,18 @@ Runtime environment variables (injected into `/config.js` and Nginx at container
 - All PR tracking, rejection detection, reason summarization, and rework execution run inside AutoSolver; the
   frontend only displays status and triggers allow-listed actions.
 
+## Key Views & Capabilities
+
+- **Monitor Views:**
+  - `Overview` (`#/`): KPIs, problem lifecycle funnel, active tasks, unified managed inference quota/USD spend pool, and recent activity.
+  - `Problems` & `ProblemDetail` (`#/problems`): Markdown + KaTeX conjecture rendering, triage notes, foreign open PR badges, and `UNPROVABLE.md` inspection.
+  - `Tasks` & `TaskDetail` (`#/tasks`): Round pipeline inspector, 6-item deterministic check matrix, graded AI review verdicts, artifact explorer with in-browser `report.pdf` viewer (authenticated Blob URL), live-polling `AgentRunTraceSheet` with 6-bucket token/cache (`30m`/`12h` cache-write) and `$cost_usd` breakdowns, and optional operator `Pin / Unpin` debugging.
+  - `Pull Requests` (`#/prs`), `Context` (`#/context` full-text search over archived agent steps), and `Activity` (`#/activity` live events & audit logs).
+- **Control Views:**
+  - `AI & Routing` (`#/routing`, legacy `#/accounts` auto-redirects): 4-tab workbench covering **Providers & Models** (5 built-in subscription providers + custom/preset metered API providers, `/models` discovery, 6-rate USD pricing editor), **Accounts** (inference-only credentials, headless CLI OAuth terminal, quota floors or USD budgets, connection testing), **Profiles** (reusable `coding_agent` + `provider` + `model` + `thinking_effort` presets), and **Role Routing** (`triage`, `prover`, `reviewer`, `rework` ordered chains & redacted topology import/export).
+  - `GitHub` (`#/github`): Dedicated GitHub PAT pool for `sync` and `submit`, fork configuration, rate-limit tracking, and live PAT testing.
+  - `Rework` (`#/rework`), `System` (`#/system` daemon heartbeats, Redis watermarks, sync history, session revocation), and slimmed `Config` (`#/config` static daemon/safety/isolation knobs with protected audit confirmation & revision diffs).
+
 ## Theme, Localization & Self-Hosted Assets
 
 - **Three-State Theme (`tlmc.theme`)**: Supports Dark Carbon (default), Light Academic Paper, and System

@@ -10,7 +10,6 @@ import { Pager } from "../../components/Pager";
 import { Button } from "../../components/ui/Button";
 import { Card, CardBody, CardHeader } from "../../components/ui/Card";
 import { Skeleton } from "../../components/ui/Skeleton";
-import { Switch } from "../../components/ui/Switch";
 import { useToast } from "../../components/ui/ToastProvider";
 import { useI18n } from "../../i18n/I18nContext";
 import type { Paged, ReworkSettingsPayload, SubmissionSummary } from "../../types";
@@ -19,7 +18,6 @@ import { UnsavedChangeItem, UnsavedChangesBar } from "../config/UnsavedChangesBa
 const REWORK_PR_LIMIT = 50;
 
 type PolicyFieldKey =
-  | "rework.enabled"
   | "rework.mode"
   | "rework.detect"
   | "rework.resubmit_strategy"
@@ -45,7 +43,6 @@ export function ReworkPage() {
   const rawInspect = searchParams.get("inspect_pr");
   const inspectPrId = rawInspect && /^\d+$/.test(rawInspect) ? Number(rawInspect) : null;
 
-  const [enabled, setEnabled] = useState(true);
   const [mode, setMode] = useState<string>("manual");
   const [detect, setDetect] = useState<"closed" | "changes_requested" | "both">("closed");
   const [strategy, setStrategy] = useState<"new_pr" | "update_or_new" | "reopen">("new_pr");
@@ -60,7 +57,6 @@ export function ReworkPage() {
   const [savingLimitId, setSavingLimitId] = useState<string | null>(null);
 
   const syncFormFromSettings = useCallback((s: ReworkSettingsPayload["settings"]) => {
-    setEnabled(s.enabled);
     setMode(s.mode ?? "");
     setDetect(s.detect);
     setStrategy(s.resubmit_strategy);
@@ -85,15 +81,6 @@ export function ReworkPage() {
     const items: UnsavedChangeItem[] = [];
     const byKey: Partial<Record<PolicyFieldKey, unknown>> = {};
 
-    if (enabled !== s.enabled) {
-      byKey["rework.enabled"] = s.enabled;
-      items.push({
-        path: "rework.enabled",
-        label: t("rework.fieldEnabled"),
-        oldValue: s.enabled,
-        newValue: enabled,
-      });
-    }
     const normalizedMode = mode === "" ? null : mode;
     const origMode = s.mode ?? null;
     if (normalizedMode !== origMode) {
@@ -142,13 +129,12 @@ export function ReworkPage() {
       });
     }
     return { items, byKey };
-  }, [rework.data, enabled, mode, detect, strategy, maxSubs, pollMin, t]);
+  }, [rework.data, mode, detect, strategy, maxSubs, pollMin, t]);
 
   function revertField(key: PolicyFieldKey) {
     const s = rework.data?.settings;
     if (!s) return;
-    if (key === "rework.enabled") setEnabled(s.enabled);
-    else if (key === "rework.mode") setMode(s.mode ?? "");
+    if (key === "rework.mode") setMode(s.mode ?? "");
     else if (key === "rework.detect") setDetect(s.detect);
     else if (key === "rework.resubmit_strategy") setStrategy(s.resubmit_strategy);
     else if (key === "rework.max_submissions_per_problem") setMaxSubs(s.max_submissions_per_problem);
@@ -170,7 +156,6 @@ export function ReworkPage() {
     try {
       await api("PUT", "config", {
         patch: {
-          "rework.enabled": enabled,
           "rework.mode": mode === "" ? null : mode,
           "rework.detect": detect,
           "rework.resubmit_strategy": strategy,
@@ -486,7 +471,7 @@ export function ReworkPage() {
         </div>
       ) : null}
 
-      {/* Grouped 6-Field Policy Form */}
+      {/* Grouped 5-Field Policy Form */}
       {rework.data ? (
         <Card>
           <CardHeader title={t("rework.policyTitle")} />
@@ -494,27 +479,6 @@ export function ReworkPage() {
             <div
               className={[
                 "flex items-center justify-between gap-3 px-4 py-3 border-b border-[var(--border-subtle)] md:border-r transition-colors",
-                "rework.enabled" in dirtyInfo.byKey ? "border-l-2 border-l-[var(--status-warn-fg)] bg-[var(--status-warn-bg)]/25" : "",
-              ]
-                .filter(Boolean)
-                .join(" ")}
-            >
-              <div>
-                <div className="text-[13px] font-medium text-[var(--fg-primary)]">{t("rework.fieldEnabled")}</div>
-                <code className="text-[11px] font-mono-tabular text-[var(--fg-muted)]">rework.enabled</code>
-                {renderDirtyBadge("rework.enabled")}
-              </div>
-              <Switch
-                aria-label="Rework enabled"
-                checked={enabled}
-                disabled={saving}
-                onCheckedChange={setEnabled}
-              />
-            </div>
-
-            <div
-              className={[
-                "flex items-center justify-between gap-3 px-4 py-3 border-b border-[var(--border-subtle)] transition-colors",
                 "rework.mode" in dirtyInfo.byKey ? "border-l-2 border-l-[var(--status-warn-fg)] bg-[var(--status-warn-bg)]/25" : "",
               ]
                 .filter(Boolean)

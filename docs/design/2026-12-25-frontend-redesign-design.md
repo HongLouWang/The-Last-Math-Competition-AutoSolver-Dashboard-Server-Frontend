@@ -1,5 +1,12 @@
 # TLMC AutoSolver Dashboard Frontend — Redesign Specification
 
+[中文版](./2026-12-25-frontend-redesign-design.zh-CN.md)
+
+> **Evolution Note:** The design system, telemetry bar, theme/i18n engine, and core monitor views defined here
+> remain active. The `Accounts` and `Config` pages were subsequently evolved into the 4-tab `AI & Routing`
+> workbench (`#/routing`), dedicated `GitHub` view (`#/github`), and slimmed `Config` view in the parent repo's
+> `docs/design/2026-12-26-unified-ai-routing-and-account-design.md`.
+
 - **Status**: Approved design specification (2026-12-25)
 - **Scope**: Frontend UI/UX, design system, information architecture, bilingual localization, and internal component architecture for `tlmc-autosolver-dashboard-frontend`
 - **Backend Impact**: **Zero** — preserves 100% compatibility with existing `/healthz`, `/api/auth/*`, and `/api/v1/*` endpoints exposed by `The-Last-Math-Competition-AutoSolver-Dashboard-Server`

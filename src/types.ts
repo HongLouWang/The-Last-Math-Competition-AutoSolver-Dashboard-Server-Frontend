@@ -309,7 +309,7 @@ export interface ConfigRevisionItem {
 
 export interface ReworkSettingsPayload {
   settings: {
-    enabled: boolean;
+    enabled?: boolean;
     mode: "auto" | "manual" | null;
     detect: "closed" | "changes_requested" | "both";
     resubmit_strategy: "new_pr" | "update_or_new" | "reopen";

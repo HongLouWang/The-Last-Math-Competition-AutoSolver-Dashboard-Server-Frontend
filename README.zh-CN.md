@@ -54,6 +54,18 @@ curl -fsS http://127.0.0.1:8012/frontend-healthz
 - 跨域部署时，可在构建期设置 `VITE_API_BASE`（见 `.env.example`），或在 `/config.js` 中注入 `window.__TLMC_CONFIG__ = { apiBaseUrl: "https://dashboard-api.example.com" }`。
 - 所有 PR 跟踪、拒稿检测、原因汇总与返工执行均在 AutoSolver 内部完成；前端仅负责展示状态和触发白名单动作。
 
+## 核心功能视图
+
+- **监控视图：**
+  - `Overview`（`#/`）：核心 KPI、题目生命周期漏斗、活跃任务、统一托管推理额度/美元花费池与近期动态。
+  - `Problems` 与 `ProblemDetail`（`#/problems`）：Markdown + KaTeX 数学公式渲染、Triage 评估备注、外部开放 PR 提示与 `UNPROVABLE.md` 查看。
+  - `Tasks` 与 `TaskDetail`（`#/tasks`）：轮次流水线检视、6 项确定性校验矩阵、分级 AI 评审结论、产物浏览器与浏览器内 `report.pdf` 预览（鉴权 Blob URL）、自动轮询的 `AgentRunTraceSheet`（含 6 维 Token / `30m`/`12h` 缓存写入与美元花费 `cost_usd` 明细）以及排障用任务 `Pin / Unpin`。
+  - `Pull Requests`（`#/prs`）、`Context`（`#/context` 归档 Agent 步骤全文检索）与 `Activity`（`#/activity` 实时事件流与审计日志）。
+- **控制视图：**
+  - `AI & Routing`（`#/routing`，旧 `#/accounts` 自动跳转）：四页签联动工作台，涵盖 **Providers & Models**（5 个内置订阅源 + 自定义/预设按量 API 供应商、`/models` 自动探测、6 项美元单价编辑）、**Accounts**（纯推理账号、无头 CLI OAuth 登录终端、配额保护线或美元预算、连通性测试）、**Profiles**（可复用 `coding_agent` + `provider` + `model` + `thinking_effort` 预设）与 **Role Routing**（`triage`、`prover`、`reviewer`、`rework` 有序主备链及脱敏拓扑导入导出）。
+  - `GitHub`（`#/github`）：独立 GitHub PAT 凭据池（`sync`/`submit` 权限、Fork 目标配置、每小时限流监控与 PAT 连通性测试）。
+  - `Rework`（`#/rework`）、`System`（`#/system` 守护进程心跳、Redis 水位线、同步历史与会话吊销）与瘦身版 `Config`（`#/config` 纯静态系统/安全隔离参数，带受保护项审计确认与历史差异对比）。
+
 ## 主题、本地化与自托管静态资源
 
 - **三态主题（`tlmc.theme`）**：通过侧边栏 / AuthGate 切换器支持深色碳黑（Dark Carbon，默认）、浅色学术纸张（Light Academic Paper）与跟随系统（`prefers-color-scheme`），持久化于 `localStorage` 的 `tlmc.theme` 并在 `index.html` 首帧绘制前初始化。

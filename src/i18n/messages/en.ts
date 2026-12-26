@@ -798,7 +798,7 @@ export const enMessages = {
   "routing.importTitle": "Import Redacted Routing Topology",
   "routing.importDesc": "Paste a redacted routing JSON bundle (providers, models, profiles, and role routes). Credentials are never imported over RPC.",
   "routing.importOverwrite": "Overwrite existing providers, profiles, and role routes",
-  "routing.importPlaceholder": "{\"version\": 1, \"providers\": [...]}",
+  "routing.importPlaceholder": "{\"version\": 2, \"providers\": [...]}",
   "routing.importAction": "Import Bundle",
   "routing.exportSuccess": "Copied routing topology JSON and downloaded file",
   "routing.importSuccess": "Routing topology imported",
