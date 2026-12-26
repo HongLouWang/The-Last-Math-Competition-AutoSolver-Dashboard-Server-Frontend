@@ -5,7 +5,7 @@ import { ApiError, api } from "../../api/client";
 import { Button } from "../../components/ui/Button";
 import { useToast } from "../../components/ui/ToastProvider";
 import { useI18n } from "../../i18n/I18nContext";
-import type { AccountPricing, AccountSummary } from "../../types";
+import type { AccountPricing, AccountSummary, AccountTestConnectionPayload } from "../../types";
 
 const ACCOUNT_ROLES = ["triage", "prover", "reviewer", "sync", "submit"] as const;
 
@@ -104,6 +104,8 @@ export function AccountLimitsDialog({
   const [region, setRegion] = useState<"global" | "cn">("global");
   const [modelsCsv, setModelsCsv] = useState("");
   const [saving, setSaving] = useState(false);
+  const [testingConn, setTestingConn] = useState(false);
+  const [testResult, setTestResult] = useState<AccountTestConnectionPayload | null>(null);
 
   const isApiKey = isApiKeyAccountSummary(account);
   const isOpenProvider = Boolean(
@@ -138,10 +140,49 @@ export function AccountLimitsDialog({
     setBaseUrl(typeof account.metadata?.base_url === "string" ? account.metadata.base_url : "");
     setWireApi(account.metadata?.wire_api === "responses" ? "responses" : "chat_completions");
     setRegion(account.metadata?.region === "cn" ? "cn" : "global");
+    setTestingConn(false);
+    setTestResult(null);
   }, [open, account]);
 
   function toggleRole(role: string) {
     setRoles((prev) => (prev.includes(role) ? prev.filter((r) => r !== role) : [...prev, role]));
+  }
+
+  async function handleTestConnection() {
+    if (!account || !isApiKey || testingConn) return;
+    setTestingConn(true);
+    setTestResult(null);
+    try {
+      const payload: Record<string, unknown> = {
+        name: account.name,
+        provider: account.provider,
+        base_url: baseUrl.trim() || null,
+        models: modelsCsv
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean),
+      };
+      if (account.provider === "openai_compat") {
+        payload.wire_api = wireApi;
+      }
+      if (account.provider === "zai" || account.provider === "minimax") {
+        payload.region = region;
+      }
+      const res = await api<AccountTestConnectionPayload>("POST", "accounts/test-connection", payload);
+      setTestResult(res);
+    } catch (err: unknown) {
+      const apiErr = err instanceof ApiError ? err : new ApiError(0, "error", String(err));
+      setTestResult({
+        ok: false,
+        status_code: apiErr.status || null,
+        latency_ms: 0,
+        endpoint: baseUrl.trim(),
+        model: null,
+        message: apiErr.detail || apiErr.code,
+      });
+    } finally {
+      setTestingConn(false);
+    }
   }
 
   async function handleSubmit(e: FormEvent) {
@@ -592,15 +633,43 @@ export function AccountLimitsDialog({
               ) : null}
             </div>
 
-            <div className="mt-2 flex items-center justify-end gap-2">
-              <Dialog.Close asChild>
-                <Button variant="secondary" disabled={saving}>
-                  {t("common.cancel")}
+            {testResult ? (
+              <div
+                role="status"
+                className={[
+                  "rounded-md border px-3 py-2 text-[12px] font-mono-tabular break-all",
+                  testResult.ok
+                    ? "border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] text-[var(--status-ok-fg)]"
+                    : "border-[var(--status-err-border)] bg-[var(--status-err-bg)] text-[var(--status-err-fg)]",
+                ].join(" ")}
+              >
+                {testResult.message}
+              </div>
+            ) : null}
+
+            <div className="mt-2 flex items-center justify-between gap-2">
+              <div>
+                {isApiKey ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={saving || testingConn}
+                    onClick={handleTestConnection}
+                  >
+                    {testingConn ? t("accounts.testingConnection") : t("accounts.testConnection")}
+                  </Button>
+                ) : null}
+              </div>
+              <div className="flex items-center gap-2">
+                <Dialog.Close asChild>
+                  <Button type="button" variant="secondary" disabled={saving}>
+                    {t("common.cancel")}
+                  </Button>
+                </Dialog.Close>
+                <Button type="submit" variant="primary" disabled={saving}>
+                  {saving ? t("common.saving") : t("common.save")}
                 </Button>
-              </Dialog.Close>
-              <Button type="submit" variant="primary" disabled={saving}>
-                {saving ? t("common.saving") : t("common.save")}
-              </Button>
+              </div>
             </div>
           </form>
         </Dialog.Content>

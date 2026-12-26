@@ -1,4 +1,4 @@
-import { KeyRound, Pencil, RefreshCw, SlidersHorizontal, Trash2 } from "lucide-react";
+import { KeyRound, Pencil, PlugZap, RefreshCw, SlidersHorizontal, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ApiError, api } from "../../api/client";
 import { useResource } from "../../api/useResource";
@@ -9,7 +9,7 @@ import { Sheet } from "../../components/ui/Sheet";
 import { Skeleton } from "../../components/ui/Skeleton";
 import { useToast } from "../../components/ui/ToastProvider";
 import { useI18n } from "../../i18n/I18nContext";
-import type { AccountDetailPayload } from "../../types";
+import type { AccountDetailPayload, AccountTestConnectionPayload } from "../../types";
 import { formatLocalTimestamp } from "../../utils/time";
 import { AccountLimitsDialog, isApiKeyAccountSummary } from "./AccountLimitsDialog";
 import { AccountOnboardDialog } from "./AccountOnboardDialog";
@@ -51,6 +51,8 @@ export function AccountDetailSheet({ accountName, onClose, onMutated }: AccountD
   const [removeOpen, setRemoveOpen] = useState(false);
   const [forceRemoveOpen, setForceRemoveOpen] = useState(false);
   const [purgeSandbox, setPurgeSandbox] = useState(false);
+  const [testingConn, setTestingConn] = useState(false);
+  const [testResult, setTestResult] = useState<AccountTestConnectionPayload | null>(null);
 
   useEffect(() => {
     setDisableOpen(false);
@@ -61,6 +63,8 @@ export function AccountDetailSheet({ accountName, onClose, onMutated }: AccountD
     setForceRemoveOpen(false);
     setPurgeSandbox(false);
     setActionBusy(false);
+    setTestingConn(false);
+    setTestResult(null);
   }, [accountName]);
 
   const acct = data?.account ?? null;
@@ -119,6 +123,30 @@ export function AccountDetailSheet({ accountName, onClose, onMutated }: AccountD
       notifyError(err);
     } finally {
       setActionBusy(false);
+    }
+  }
+
+  async function handleTestConnection() {
+    if (!acct || testingConn || !isApiKeyAccountSummary(acct)) return;
+    setTestingConn(true);
+    setTestResult(null);
+    try {
+      const res = await api<AccountTestConnectionPayload>("POST", "accounts/test-connection", {
+        name: acct.name,
+      });
+      setTestResult(res);
+    } catch (err) {
+      const apiErr = err instanceof ApiError ? err : new ApiError(0, "error", String(err));
+      setTestResult({
+        ok: false,
+        status_code: apiErr.status || null,
+        latency_ms: 0,
+        endpoint: "",
+        model: null,
+        message: apiErr.detail || apiErr.code,
+      });
+    } finally {
+      setTestingConn(false);
     }
   }
 
@@ -209,6 +237,17 @@ export function AccountDetailSheet({ accountName, onClose, onMutated }: AccountD
                 <RefreshCw className="h-3.5 w-3.5" />
                 {t("accounts.forceRefresh")}
               </Button>
+              {isApiKeyAccountSummary(acct) ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={actionBusy || testingConn}
+                  onClick={handleTestConnection}
+                >
+                  <PlugZap className="h-3.5 w-3.5" />
+                  {testingConn ? t("accounts.testingConnection") : t("accounts.testConnection")}
+                </Button>
+              ) : null}
               <Button
                 variant={acct.status === "needs_reauth" ? "primary" : "secondary"}
                 size="sm"
@@ -252,6 +291,20 @@ export function AccountDetailSheet({ accountName, onClose, onMutated }: AccountD
                 {t("accounts.remove")}
               </Button>
             </div>
+
+            {testResult ? (
+              <div
+                role="status"
+                className={[
+                  "rounded-md border px-3 py-2 text-[12px] font-mono-tabular break-all",
+                  testResult.ok
+                    ? "border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] text-[var(--status-ok-fg)]"
+                    : "border-[var(--status-err-border)] bg-[var(--status-err-bg)] text-[var(--status-err-fg)]",
+                ].join(" ")}
+              >
+                {testResult.message}
+              </div>
+            ) : null}
 
             {/* Account summary fields */}
             <section className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-sidebar)]/50 p-3.5">
