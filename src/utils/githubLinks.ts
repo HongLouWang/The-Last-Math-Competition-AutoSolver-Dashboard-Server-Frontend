@@ -28,12 +28,6 @@ function normalizeRepoSlug(raw: string | null | undefined): string {
   return /^[^/\s]+\/[^/\s]+$/.test(cleaned) ? cleaned : "";
 }
 
-function extractRepoFromPrUrl(prUrl: string | null | undefined): string {
-  if (!prUrl) return "";
-  const match = prUrl.trim().match(/^https?:\/\/github\.com\/([^/\s]+\/[^/\s]+)\/pull\/\d+/i);
-  return match ? normalizeRepoSlug(match[1]) : "";
-}
-
 function lastSegmentMarkerIndex(raw: string, markers: readonly string[]): number {
   let best = -1;
   for (const marker of markers) {
@@ -62,10 +56,7 @@ function normalizeSubDir(submissionDir: string | null | undefined, problemId: st
 }
 
 export function buildGithubProofLinks(params: GithubProofLinkParams): GithubProofLinks | null {
-  const repoSlug =
-    normalizeRepoSlug(params.forkRepo) ||
-    normalizeRepoSlug(params.upstreamRepo) ||
-    extractRepoFromPrUrl(params.prUrl);
+  const repoSlug = normalizeRepoSlug(params.forkRepo) || normalizeRepoSlug(params.upstreamRepo);
   const commitSha = (params.commitSha || "").trim();
   const ref = (commitSha || params.branch || "").trim();
   const subDir = normalizeSubDir(params.submissionDir, params.problemId);

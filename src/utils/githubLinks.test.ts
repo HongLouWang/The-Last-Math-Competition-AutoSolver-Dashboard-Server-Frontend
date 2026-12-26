@@ -44,17 +44,26 @@ describe("buildGithubProofLinks & Stage 1 types", () => {
 
     expect(buildGithubProofLinks({ branch: "main" })).toBeNull();
 
-    const fromPrUrlAndSolutions = buildGithubProofLinks({
+    const fromUpstreamAndSolutions = buildGithubProofLinks({
       forkRepo: "your-github-id/The-Last-Math-Competition",
+      upstreamRepo: "RSI-Labs/The-Last-Math-Competition",
       prUrl: "https://github.com/RSI-Labs/The-Last-Math-Competition/pull/88",
       branch: "submission-00000000012",
       submissionDir: "var/mirror/solutions/00000000012/alice_submission_20261227000000",
       problemId: "00000000012",
     });
-    expect(fromPrUrlAndSolutions?.repoSlug).toBe("RSI-Labs/The-Last-Math-Competition");
-    expect(fromPrUrlAndSolutions?.mainLeanUrl).toBe(
+    expect(fromUpstreamAndSolutions?.repoSlug).toBe("RSI-Labs/The-Last-Math-Competition");
+    expect(fromUpstreamAndSolutions?.mainLeanUrl).toBe(
       "https://github.com/RSI-Labs/The-Last-Math-Competition/blob/submission-00000000012/solutions/00000000012/alice_submission_20261227000000/lean/Main.lean"
     );
+    expect(
+      buildGithubProofLinks({
+        forkRepo: "your-github-id/The-Last-Math-Competition",
+        prUrl: "https://github.com/RSI-Labs/The-Last-Math-Competition/pull/88",
+        branch: "submission-00000000012",
+        problemId: "00000000012",
+      })
+    ).toBeNull();
 
     const varFallback = buildGithubProofLinks({
       forkRepo: "Alice/TLMC-Fork",
