@@ -332,7 +332,10 @@ export const enMessages = {
   "taskDetail.traceSteps": "Transcript Steps",
   "taskDetail.traceEmptyRuns": "No agent runs recorded for this task.",
   "taskDetail.traceEmptySteps": "No steps recorded for this run.",
+  "taskDetail.traceEmptyStepsRunning": "Agent is running; waiting for the first step...",
   "taskDetail.traceUnarchived": "Unarchived",
+  "taskDetail.traceRunning": "Running",
+  "taskDetail.traceLive": "Live",
   "taskDetail.traceAllKinds": "All kinds",
   "taskDetail.traceNoTokens": "No token usage recorded",
 

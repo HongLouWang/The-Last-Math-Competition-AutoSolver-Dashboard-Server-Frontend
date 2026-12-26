@@ -745,4 +745,95 @@ describe("Stage 3 Task 3: Task artifacts, agent trace, actions, and Problem unpr
     expect(highlighted?.textContent).toContain("Target error step");
     traceView.unmount();
   });
+
+  it("renders Running badge and live steps for an active in-progress agent run", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes("/ctx/runs?task_id=task-live")) {
+        return new Response(
+          JSON.stringify({
+            items: [
+              {
+                id: 99,
+                task_id: "task-live",
+                problem_id: "00000000060",
+                round_n: 1,
+                account_id: "acc-1",
+                account_name: "GPT-6.3-Astra",
+                agent: "zcode",
+                role: "prover",
+                session_id: "sess-live-99",
+                exit_code: null,
+                timed_out: false,
+                failure_kind: null,
+                failure_code: null,
+                input_tokens: 300,
+                output_tokens: 80,
+                started_at: "2026-12-26T06:00:00Z",
+                ended_at: null,
+                archived: false,
+                running: true,
+                live: true,
+                step_count: 1,
+              },
+            ],
+            total: 1,
+            limit: 50,
+            offset: 0,
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.includes("/ctx/runs/99/steps")) {
+        return new Response(
+          JSON.stringify({
+            run: {
+              id: 99,
+              task_id: "task-live",
+              problem_id: "00000000060",
+              round_n: 1,
+              account_id: "acc-1",
+              account_name: "GPT-6.3-Astra",
+              agent: "zcode",
+              role: "prover",
+              session_id: "sess-live-99",
+              exit_code: null,
+              timed_out: false,
+              failure_kind: null,
+              failure_code: null,
+              input_tokens: 300,
+              output_tokens: 80,
+              started_at: "2026-12-26T06:00:00Z",
+              ended_at: null,
+              archived: false,
+              running: true,
+              live: true,
+              step_count: 1,
+            },
+            items: [
+              {
+                id: 1,
+                step_idx: 0,
+                kind: "thinking",
+                content: "Live Lean 4 tactic exploration",
+                truncated: false,
+                ts: "2026-12-26T06:00:05Z",
+              },
+            ],
+            total: 1,
+            limit: 100,
+            offset: 0,
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response(JSON.stringify({}), { status: 200 });
+    });
+
+    const view = render(wrap(<AgentTracePane taskId="task-live" />));
+    await waitFor(() => expect(screen.getByText("Live Lean 4 tactic exploration")).toBeInTheDocument());
+    expect(screen.getAllByText("Running").length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText("Unarchived")).not.toBeInTheDocument();
+    view.unmount();
+  });
 });

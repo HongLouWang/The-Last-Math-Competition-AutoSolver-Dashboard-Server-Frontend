@@ -533,6 +533,8 @@ export interface AgentRunSummary {
   started_at: string | null;
   ended_at: string | null;
   archived: boolean;
+  running?: boolean;
+  live?: boolean;
   step_count: number;
 }
 

@@ -1,4 +1,4 @@
-import { AlertTriangle, Cpu, Terminal } from "lucide-react";
+import { AlertTriangle, Cpu, RefreshCw, Terminal } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useResource } from "../../api/useResource";
 import { Pager } from "../../components/Pager";
@@ -60,7 +60,12 @@ export function AgentTracePane({
   }, [initialRunId, taskId]);
 
   const runsPath = !singleRunOnly && taskId ? `ctx/runs?task_id=${encodeURIComponent(taskId)}&limit=50` : null;
-  const runsRes = useResource<AgentRunsPayload>(runsPath);
+  const [hasRunningRun, setHasRunningRun] = useState(false);
+  const [isSelectedRunning, setIsSelectedRunning] = useState(false);
+
+  const runsRes = useResource<AgentRunsPayload>(runsPath, {
+    pollMs: hasRunningRun ? 4000 : undefined,
+  });
 
   const selectedRunId = useMemo(() => {
     if (singleRunOnly) return initialRunId;
@@ -83,13 +88,24 @@ export function AgentTracePane({
     return `ctx/runs/${selectedRunId}/steps?${qs.toString()}`;
   }, [selectedRunId, kindFilter, offset]);
 
-  const stepsRes = useResource<AgentStepsPayload>(stepsPath);
+  const stepsRes = useResource<AgentStepsPayload>(stepsPath, {
+    pollMs: isSelectedRunning ? 3000 : undefined,
+  });
 
   const activeRun: AgentRunSummary | null = useMemo(() => {
     if (stepsRes.data?.run) return stepsRes.data.run;
     const runs = runsRes.data?.items ?? [];
     return runs.find((r) => r.id === selectedRunId) ?? null;
   }, [stepsRes.data, runsRes.data, selectedRunId]);
+
+  useEffect(() => {
+    const anyRunning = (runsRes.data?.items ?? []).some((r) => Boolean(r.running));
+    setHasRunningRun(anyRunning);
+  }, [runsRes.data]);
+
+  useEffect(() => {
+    setIsSelectedRunning(Boolean(activeRun?.running));
+  }, [activeRun?.running]);
 
   const highlightRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -177,10 +193,20 @@ export function AgentTracePane({
                 exit {activeRun.exit_code}
               </span>
             ) : null}
-            {!activeRun.archived ? (
+            {activeRun.running ? (
+              <span className="inline-flex items-center gap-1.5 rounded border border-[var(--status-ok-fg)]/35 bg-[var(--status-ok-bg)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--status-ok-fg)]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[var(--status-ok-fg)] animate-pulse" aria-hidden="true" />
+                <span>{t("taskDetail.traceRunning")}</span>
+              </span>
+            ) : !activeRun.archived ? (
               <span className="inline-flex items-center gap-1 rounded border border-[var(--status-warn-fg)]/35 bg-[var(--status-warn-bg)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--status-warn-fg)]">
                 <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
                 <span>{t("taskDetail.traceUnarchived")}</span>
+              </span>
+            ) : null}
+            {activeRun.live && !activeRun.running ? (
+              <span className="inline-flex items-center gap-1 rounded border border-[var(--status-info-fg)]/35 bg-[var(--status-info-bg)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--status-info-fg)]">
+                <span>{t("taskDetail.traceLive")}</span>
               </span>
             ) : null}
           </div>
@@ -213,6 +239,19 @@ export function AgentTracePane({
             );
           })}
         </div>
+        {activeRun?.running || activeRun?.live ? (
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              runsRes.reload();
+              stepsRes.reload();
+            }}
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${stepsRes.isRefreshing ? "animate-spin" : ""}`} aria-hidden="true" />
+            <span>{t("telemetry.refresh")}</span>
+          </Button>
+        ) : null}
       </div>
 
       {/* Steps List */}
@@ -230,7 +269,7 @@ export function AgentTracePane({
         </div>
       ) : steps.length === 0 ? (
         <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-sidebar)]/40 p-6 text-center text-[13px] text-[var(--fg-secondary)]">
-          {t("taskDetail.traceEmptySteps")}
+          {activeRun?.running ? t("taskDetail.traceEmptyStepsRunning") : t("taskDetail.traceEmptySteps")}
         </div>
       ) : (
         <div className="flex flex-col gap-2">
@@ -326,7 +365,12 @@ export function AgentTracePane({
                         </span>
                       ) : null}
                     </div>
-                    {!run.archived ? (
+                    {run.running ? (
+                      <span className="inline-flex items-center gap-1 rounded border border-[var(--status-ok-fg)]/35 bg-[var(--status-ok-bg)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--status-ok-fg)]">
+                        <span className="h-1.5 w-1.5 rounded-full bg-[var(--status-ok-fg)] animate-pulse" aria-hidden="true" />
+                        <span>{t("taskDetail.traceRunning")}</span>
+                      </span>
+                    ) : !run.archived ? (
                       <span className="rounded border border-[var(--status-warn-fg)]/35 bg-[var(--status-warn-bg)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--status-warn-fg)]">
                         {t("taskDetail.traceUnarchived")}
                       </span>

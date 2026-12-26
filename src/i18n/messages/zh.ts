@@ -334,7 +334,10 @@ export const zhMessages: Record<MessageKey, string> = {
   "taskDetail.traceSteps": "轨迹步骤",
   "taskDetail.traceEmptyRuns": "该任务暂无 Agent 运行记录。",
   "taskDetail.traceEmptySteps": "该运行暂无步骤记录。",
+  "taskDetail.traceEmptyStepsRunning": "Agent 正在运行，等待输出首个步骤...",
   "taskDetail.traceUnarchived": "未归档",
+  "taskDetail.traceRunning": "运行中",
+  "taskDetail.traceLive": "实时",
   "taskDetail.traceAllKinds": "全部类型",
   "taskDetail.traceNoTokens": "暂无 Token 用量记录",
 
