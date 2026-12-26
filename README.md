@@ -2,7 +2,9 @@
 
 [中文版](./README.zh-CN.md)
 
-React + TypeScript + Vite web frontend for **The Last Math Competition AutoSolver Dashboard**.
+React + TypeScript + Vite web frontend for **[TLMC AutoSolver](https://github.com/HongLouWang/The-Last-Math-Competition-AutoSolver)**, an unofficial pipeline for [The Last Math Competition](https://github.com/RSI-Labs/The-Last-Math-Competition).
+
+> **Disclaimer:** This project is not affiliated with, endorsed by, or maintained by RSI-Labs. Please respect the competition rules and the terms of service of any third-party AI provider or platform you connect.
 
 Designed to deploy and run independently via Docker (`nginx:1.27-alpine`, unprivileged UID `1000`), while seamlessly connecting to the Django Dashboard Server backend when present.
 

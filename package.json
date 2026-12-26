@@ -1,8 +1,20 @@
 {
   "name": "tlmc-autosolver-dashboard-frontend",
   "version": "0.1.0",
+  "description": "React + TypeScript + Vite web dashboard frontend for TLMC AutoSolver",
   "private": true,
   "type": "module",
+  "homepage": "https://github.com/HongLouWang/The-Last-Math-Competition-AutoSolver-Dashboard-Server-Frontend#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/HongLouWang/The-Last-Math-Competition-AutoSolver-Dashboard-Server-Frontend.git"
+  },
+  "bugs": {
+    "url": "https://github.com/HongLouWang/The-Last-Math-Competition-AutoSolver-Dashboard-Server-Frontend/issues"
+  },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
