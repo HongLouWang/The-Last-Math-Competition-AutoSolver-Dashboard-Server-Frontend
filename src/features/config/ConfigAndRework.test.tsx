@@ -71,6 +71,7 @@ describe("Grouped ConfigPage & visual revision diffs", () => {
     expect(screen.getByText("Concurrency & Pause")).toBeInTheDocument();
     expect(screen.getByText("Triage")).toBeInTheDocument();
     expect(screen.getByText("Models & Review Policy")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sync All Tasks" })).toBeInTheDocument();
     expect(screen.getByText("Quota Thresholds")).toBeInTheDocument();
     expect(screen.getByText("Submission & Polling")).toBeInTheDocument();
 
@@ -307,5 +308,127 @@ describe("ReworkPage rejection KPI strip, PrDetailSheet, and Unlock", () => {
     fireEvent.click(screen.getByRole("button", { name: "Details" }));
     await waitFor(() => expect(screen.getByText("PR #12")).toBeInTheDocument());
     expect(screen.getByText("Remove sorry in Lemma 2")).toBeInTheDocument();
+  });
+
+  it("saves pending changes and posts POST /api/v1/tasks/sync-policy when confirming Sync All Tasks", async () => {
+    setToken("t1");
+    const calls: Array<{ url: string; method?: string; body?: string }> = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input);
+      calls.push({ url, method: init?.method, body: typeof init?.body === "string" ? init.body : undefined });
+      if (url.endsWith("/api/v1/config") && init?.method === "PUT") {
+        return new Response(JSON.stringify({ revision: 16 }), { status: 200 });
+      }
+      if (url.endsWith("/api/v1/tasks/sync-policy") && init?.method === "POST") {
+        return new Response(
+          JSON.stringify({ synced: 4, already_auto: 8, skipped_running: 0, task_ids: ["a", "b", "c", "d"] }),
+          { status: 200 }
+        );
+      }
+      if (url.endsWith("/api/v1/config/schema")) {
+        return new Response(JSON.stringify({ editable: ["prover."], protected: [], settings_schema: {} }), {
+          status: 200,
+        });
+      }
+      if (url.endsWith("/api/v1/config/revisions")) {
+        return new Response(JSON.stringify({ items: [] }), { status: 200 });
+      }
+      return new Response(JSON.stringify(BASE_CONFIG), { status: 200 });
+    });
+
+    render(
+      <I18nProvider>
+        <ToastProvider>
+          <ConfigPage />
+        </ToastProvider>
+      </I18nProvider>
+    );
+
+    await waitFor(() => expect(screen.getByLabelText("Prover Model")).toHaveValue("GLM-5.4"));
+    fireEvent.change(screen.getByLabelText("Prover Model"), { target: { value: "gpt-6.3-astra" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "Sync All Tasks" }));
+    expect(screen.getByText("Sync Model Policy to All Tasks")).toBeInTheDocument();
+    expect(screen.getByText(/unsaved config changes/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Sync Tasks" }));
+
+    await waitFor(() =>
+      expect(
+        screen.getAllByText("Synced 4 task(s) (8 already auto, 0 running skipped).").length
+      ).toBeGreaterThan(0)
+    );
+
+    const putIdx = calls.findIndex((c) => c.url.endsWith("/api/v1/config") && c.method === "PUT");
+    const syncIdx = calls.findIndex((c) => c.url.endsWith("/api/v1/tasks/sync-policy") && c.method === "POST");
+    expect(putIdx).toBeGreaterThanOrEqual(0);
+    expect(syncIdx).toBeGreaterThan(putIdx);
+  });
+
+  it("disables legacy inline model/cli/effort fields when a role profile is selected and supports profile fallbacks", async () => {
+    setToken("t1");
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith("/api/v1/config/schema")) {
+        return new Response(JSON.stringify({ editable: ["prover.", "agent_profiles"], protected: [], settings_schema: {} }), {
+          status: 200,
+        });
+      }
+      if (url.endsWith("/api/v1/config/revisions")) {
+        return new Response(JSON.stringify({ items: [] }), { status: 200 });
+      }
+      return new Response(
+        JSON.stringify({
+          ...BASE_CONFIG,
+          agent_profiles: {
+            "GPT-6.3-Astra": {
+              coding_agent: "zcode",
+              account_provider: "openai_compat",
+              model: "gpt-6.3-astra",
+              thinking_effort: "max",
+              disable_thinking_effort: false,
+              accounts: [],
+            },
+          },
+          prover: {
+            profile: "GPT-6.3-Astra",
+            cli: "zcode",
+            model: "GLM-5.4",
+            reasoning_level: "max",
+            effort: null,
+            timeout_hours: 48,
+            session_db_per_task: false,
+            selection_policy: null,
+            fallbacks: [],
+          },
+        }),
+        { status: 200 }
+      );
+    });
+
+    render(
+      <I18nProvider>
+        <ToastProvider>
+          <ConfigPage />
+        </ToastProvider>
+      </I18nProvider>
+    );
+
+    await waitFor(() => expect(screen.getByLabelText("Prover Profile")).toHaveValue("GPT-6.3-Astra"));
+
+    // Legacy inline fields overridden by profile are disabled and badged
+    expect(screen.getByLabelText("Prover Model")).toBeDisabled();
+    expect(screen.getByLabelText("Prover CLI")).toBeDisabled();
+    expect(screen.getByLabelText("Prover Reasoning Level")).toBeDisabled();
+    expect(screen.getByLabelText("Prover Effort")).toBeDisabled();
+    expect(screen.getAllByText("Managed by profile: GPT-6.3-Astra").length).toBe(4);
+
+    // Non-overridden advanced fields remain enabled
+    expect(screen.getByLabelText("Prover Timeout (hours)")).not.toBeDisabled();
+
+    // Switching back to default re-enables legacy inline fields
+    fireEvent.change(screen.getByLabelText("Prover Profile"), { target: { value: "" } });
+    expect(screen.getByLabelText("Prover Model")).not.toBeDisabled();
+    expect(screen.getByLabelText("Prover CLI")).not.toBeDisabled();
   });
 });

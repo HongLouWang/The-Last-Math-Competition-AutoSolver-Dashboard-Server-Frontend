@@ -4,11 +4,12 @@ import { ApiError, api } from "../../api/client";
 import { useResource } from "../../api/useResource";
 import { Button } from "../../components/ui/Button";
 import { Card, CardBody, CardHeader } from "../../components/ui/Card";
+import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 import { Skeleton } from "../../components/ui/Skeleton";
 import { Switch } from "../../components/ui/Switch";
 import { useToast } from "../../components/ui/ToastProvider";
 import { useI18n } from "../../i18n/I18nContext";
-import type { AgentProfileSpec, ConfigRevisionItem, ConfigSchemaPayload, RoleFallbackSpec } from "../../types";
+import type { AgentProfileSpec, ConfigRevisionItem, ConfigSchemaPayload, RoleFallbackEntry } from "../../types";
 import { AgentProfilesEditor } from "./AgentProfilesEditor";
 import { DOMAIN_GROUPS, EDITABLE_FIELDS, FieldDef, PROTECTED_FIELDS } from "./configFields";
 import { FallbackChainEditor } from "./FallbackChainEditor";
@@ -66,6 +67,8 @@ export function ConfigPage() {
   const [confirmChecked, setConfirmChecked] = useState(false);
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
+  const [syncDialogOpen, setSyncDialogOpen] = useState(false);
+  const [syncingTasks, setSyncingTasks] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [showRawSchema, setShowRawSchema] = useState(false);
@@ -155,6 +158,39 @@ export function ConfigPage() {
     }
   }
 
+  async function syncAllTasks() {
+    setSyncingTasks(true);
+    setMsg(null);
+    setErr(null);
+    try {
+      if (Object.keys(editablePatch).length > 0) {
+        await api<{ revision: number | null }>("PUT", "config", { patch: editablePatch });
+        cfg.reload();
+        revisions.reload();
+      }
+      const res = await api<{
+        synced: number;
+        already_auto: number;
+        skipped_running: number;
+        task_ids: string[];
+      }>("POST", "tasks/sync-policy", {});
+      const text = t("config.syncAllTasksSuccess", {
+        synced: res.synced,
+        alreadyAuto: res.already_auto,
+        skippedRunning: res.skipped_running,
+      });
+      setMsg(text);
+      pushToast({ title: t("toast.tasksPolicySynced"), description: text, tone: "ok" });
+      setSyncDialogOpen(false);
+    } catch (e) {
+      const detail = e instanceof ApiError ? `${e.code}: ${e.detail}` : String(e);
+      setErr(detail);
+      pushToast({ title: t("toast.actionFailed"), description: detail, tone: "err" });
+    } finally {
+      setSyncingTasks(false);
+    }
+  }
+
   async function saveProtected() {
     if (Object.keys(protectedPatch).length === 0) {
       setMsg(t("config.noProtectedChanges"));
@@ -189,11 +225,13 @@ export function ConfigPage() {
     const label = t(f.labelKey);
     const val = draft[f.path];
     if (f.type === "fallbacks") {
-      const list = Array.isArray(val) ? (val as RoleFallbackSpec[]) : [];
+      const list = Array.isArray(val) ? (val as RoleFallbackEntry[]) : [];
+      const profileNames = Object.keys((draft["agent_profiles"] as Record<string, AgentProfileSpec> | undefined) ?? {});
       return (
         <FallbackChainEditor
           label={label}
           value={list}
+          profileNames={profileNames}
           disabled={disabled}
           onChange={(next) => setDraft((d) => ({ ...d, [f.path]: next }))}
         />
@@ -303,6 +341,10 @@ export function ConfigPage() {
     const orig = getNested(cfg.data!, f.path);
     const dirty = f.path in patch;
     const isArrayEditor = f.type === "fallbacks" || f.type === "string_list";
+    const activeProfileRaw = f.overriddenByProfile ? draft[f.overriddenByProfile] : null;
+    const managingProfile =
+      typeof activeProfileRaw === "string" && activeProfileRaw.trim() !== "" ? activeProfileRaw.trim() : null;
+    const effectiveDisabled = disabled || managingProfile !== null;
 
     return (
       <div
@@ -311,6 +353,7 @@ export function ConfigPage() {
           "flex px-4 py-3 transition-colors",
           isArrayEditor ? "flex-col items-stretch gap-2" : "flex-wrap items-center justify-between gap-3",
           dirty ? "border-l-2 border-l-[var(--status-warn-fg)] bg-[var(--status-warn-bg)]/25" : "",
+          managingProfile ? "opacity-65" : "",
         ]
           .filter(Boolean)
           .join(" ")}
@@ -319,6 +362,11 @@ export function ConfigPage() {
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-[13px] font-medium text-[var(--fg-primary)]">{t(f.labelKey)}</span>
             <code className="text-[11px] font-mono-tabular text-[var(--fg-muted)]">{f.path}</code>
+            {managingProfile ? (
+              <span className="inline-flex items-center rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[11px] font-mono-tabular text-[var(--fg-secondary)]">
+                {t("config.managedByProfile", { profile: managingProfile })}
+              </span>
+            ) : null}
           </div>
           {dirty ? (
             <div className="mt-1 flex items-center gap-1.5">
@@ -339,7 +387,7 @@ export function ConfigPage() {
             </div>
           ) : null}
         </div>
-        <div className={isArrayEditor ? "w-full" : "shrink-0"}>{renderInput(f, disabled)}</div>
+        <div className={isArrayEditor ? "w-full" : "shrink-0"}>{renderInput(f, effectiveDisabled)}</div>
       </div>
     );
   }
@@ -435,7 +483,26 @@ export function ConfigPage() {
 
               return (
                 <Card key={group.id}>
-                  <CardHeader title={t(group.titleKey)} />
+                  <CardHeader
+                    title={t(group.titleKey)}
+                    actions={
+                      group.id === "models_review" ? (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          disabled={saving || syncingTasks}
+                          onClick={() => setSyncDialogOpen(true)}
+                        >
+                          {syncingTasks ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                          ) : (
+                            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                          )}
+                          {t("config.syncAllTasks")}
+                        </Button>
+                      ) : undefined
+                    }
+                  />
                   <CardBody className="p-0 divide-y divide-[var(--border-subtle)]">
                     {commonFields.map((f) => renderFieldRow(f, editablePatch, saving, true))}
                     {advancedFields.length > 0 ? (
@@ -615,6 +682,23 @@ export function ConfigPage() {
         onDiscard={discardEditable}
         onSave={saveEditable}
       />
+
+      {/* Sync All Tasks Confirmation Dialog */}
+      <ConfirmDialog
+        open={syncDialogOpen}
+        onOpenChange={setSyncDialogOpen}
+        title={t("config.syncAllTasksTitle")}
+        description={t("config.syncAllTasksDesc")}
+        confirmLabel={t("config.syncAllTasksConfirm")}
+        busy={syncingTasks}
+        onConfirm={syncAllTasks}
+      >
+        {Object.keys(editablePatch).length > 0 ? (
+          <div className="rounded-md border border-[var(--status-warn-fg)]/35 bg-[var(--status-warn-bg)] px-3 py-2 text-[12px] text-[var(--status-warn-fg)]">
+            {t("config.syncAllTasksUnsavedHint")}
+          </div>
+        ) : null}
+      </ConfirmDialog>
     </section>
   );
 }

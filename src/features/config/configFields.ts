@@ -19,6 +19,7 @@ export interface FieldDef {
   nullable?: boolean;
   protected?: boolean;
   advanced?: boolean;
+  overriddenByProfile?: "triage.profile" | "prover.profile" | "reviewer.profile";
 }
 
 export interface DomainGroupDef {
@@ -49,13 +50,27 @@ export const DOMAIN_GROUPS: DomainGroupDef[] = [
       { path: "triage.enabled", labelKey: "config.fieldTriageEnabled", type: "boolean" },
       { path: "triage.batch_size", labelKey: "config.fieldTriageBatchSize", type: "number" },
       { path: "triage.profile", labelKey: "config.fieldTriageProfile", type: "profile_select", nullable: true },
-      { path: "triage.cli", labelKey: "config.fieldTriageCli", type: "enum", options: CLI_OPTIONS, advanced: true },
-      { path: "triage.model", labelKey: "config.fieldTriageModel", type: "string", advanced: true },
+      {
+        path: "triage.cli",
+        labelKey: "config.fieldTriageCli",
+        type: "enum",
+        options: CLI_OPTIONS,
+        advanced: true,
+        overriddenByProfile: "triage.profile",
+      },
+      {
+        path: "triage.model",
+        labelKey: "config.fieldTriageModel",
+        type: "string",
+        advanced: true,
+        overriddenByProfile: "triage.profile",
+      },
       {
         path: "triage.reasoning_level",
         labelKey: "config.fieldTriageReasoningLevel",
         type: "string",
         advanced: true,
+        overriddenByProfile: "triage.profile",
       },
       {
         path: "triage.effort",
@@ -63,6 +78,7 @@ export const DOMAIN_GROUPS: DomainGroupDef[] = [
         type: "string",
         nullable: true,
         advanced: true,
+        overriddenByProfile: "triage.profile",
       },
       {
         path: "triage.selection_policy",
@@ -81,8 +97,18 @@ export const DOMAIN_GROUPS: DomainGroupDef[] = [
     fields: [
       { path: "prover.profile", labelKey: "config.fieldProverProfile", type: "profile_select", nullable: true },
       { path: "reviewer.profile", labelKey: "config.fieldReviewerProfile", type: "profile_select", nullable: true },
-      { path: "prover.model", labelKey: "config.fieldProverModel", type: "string" },
-      { path: "reviewer.model", labelKey: "config.fieldReviewerModel", type: "string" },
+      {
+        path: "prover.model",
+        labelKey: "config.fieldProverModel",
+        type: "string",
+        overriddenByProfile: "prover.profile",
+      },
+      {
+        path: "reviewer.model",
+        labelKey: "config.fieldReviewerModel",
+        type: "string",
+        overriddenByProfile: "reviewer.profile",
+      },
       {
         path: "review.mode",
         labelKey: "config.fieldReviewMode",
@@ -90,12 +116,20 @@ export const DOMAIN_GROUPS: DomainGroupDef[] = [
         options: ["layered_with_prior", "layered_fresh", "gemini_only"],
       },
       { path: "review.max_rounds", labelKey: "config.fieldReviewMaxRounds", type: "number" },
-      { path: "prover.cli", labelKey: "config.fieldProverCli", type: "enum", options: CLI_OPTIONS, advanced: true },
+      {
+        path: "prover.cli",
+        labelKey: "config.fieldProverCli",
+        type: "enum",
+        options: CLI_OPTIONS,
+        advanced: true,
+        overriddenByProfile: "prover.profile",
+      },
       {
         path: "prover.reasoning_level",
         labelKey: "config.fieldProverReasoningLevel",
         type: "string",
         advanced: true,
+        overriddenByProfile: "prover.profile",
       },
       {
         path: "prover.effort",
@@ -103,6 +137,7 @@ export const DOMAIN_GROUPS: DomainGroupDef[] = [
         type: "string",
         nullable: true,
         advanced: true,
+        overriddenByProfile: "prover.profile",
       },
       { path: "prover.timeout_hours", labelKey: "config.fieldProverTimeoutHours", type: "number", advanced: true },
       {
@@ -120,13 +155,21 @@ export const DOMAIN_GROUPS: DomainGroupDef[] = [
         advanced: true,
       },
       { path: "prover.fallbacks", labelKey: "config.fieldProverFallbacks", type: "fallbacks", advanced: true },
-      { path: "reviewer.cli", labelKey: "config.fieldReviewerCli", type: "enum", options: CLI_OPTIONS, advanced: true },
+      {
+        path: "reviewer.cli",
+        labelKey: "config.fieldReviewerCli",
+        type: "enum",
+        options: CLI_OPTIONS,
+        advanced: true,
+        overriddenByProfile: "reviewer.profile",
+      },
       {
         path: "reviewer.reasoning_level",
         labelKey: "config.fieldReviewerReasoningLevel",
         type: "string",
         nullable: true,
         advanced: true,
+        overriddenByProfile: "reviewer.profile",
       },
       {
         path: "reviewer.effort",
@@ -134,6 +177,7 @@ export const DOMAIN_GROUPS: DomainGroupDef[] = [
         type: "string",
         nullable: true,
         advanced: true,
+        overriddenByProfile: "reviewer.profile",
       },
       { path: "reviewer.timeout_hours", labelKey: "config.fieldReviewerTimeoutHours", type: "number", advanced: true },
       {
