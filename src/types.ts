@@ -384,10 +384,27 @@ export interface AccountReading {
   reset_at: string | null;
 }
 
+export interface AccountPricing {
+  input_per_1m_usd?: number;
+  output_per_1m_usd?: number;
+  cache_hit_per_1m_usd?: number;
+  cache_miss_per_1m_usd?: number;
+}
+
+export interface AccountTestConnectionPayload {
+  ok: boolean;
+  status_code: number | null;
+  latency_ms: number;
+  endpoint: string;
+  model: string | null;
+  message: string;
+}
+
 export interface AccountSummary {
   id: string;
   name: string;
   provider: string;
+  is_api_key?: boolean;
   compatible_agents?: string[];
   subject: string | null;
   roles: string[];
@@ -403,6 +420,11 @@ export interface AccountSummary {
   daily_token_limit?: number | null;
   weekly_token_limit?: number | null;
   daily_request_limit?: number | null;
+  pricing?: AccountPricing;
+  daily_budget_usd?: number | null;
+  weekly_budget_usd?: number | null;
+  day_cost_usd?: number;
+  week_cost_usd?: number;
   day_tokens?: number;
   week_tokens?: number;
   day_requests?: number;

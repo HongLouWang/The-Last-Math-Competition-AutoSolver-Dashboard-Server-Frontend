@@ -9,8 +9,10 @@ import { useI18n } from "../../i18n/I18nContext";
 import {
   ACCOUNT_PROVIDERS,
   type AccountLoginSessionPayload,
+  type AccountPricing,
   type AccountProviderId,
   type AccountSummary,
+  type AccountTestConnectionPayload,
 } from "../../types";
 
 const ACCOUNT_ROLES = ["triage", "prover", "reviewer", "sync", "submit"] as const;
@@ -105,6 +107,16 @@ export function AccountOnboardDialog({
   const [githubId, setGithubId] = useState("");
   const [forkRepo, setForkRepo] = useState("");
   const [region, setRegion] = useState<"global" | "cn">("global");
+  const [priceInput, setPriceInput] = useState("");
+  const [priceOutput, setPriceOutput] = useState("");
+  const [priceCacheHit, setPriceCacheHit] = useState("");
+  const [priceCacheMiss, setPriceCacheMiss] = useState("");
+  const [dailyBudgetUsd, setDailyBudgetUsd] = useState("");
+  const [weeklyBudgetUsd, setWeeklyBudgetUsd] = useState("");
+
+  // Connection test state
+  const [testingConn, setTestingConn] = useState(false);
+  const [testResult, setTestResult] = useState<AccountTestConnectionPayload | null>(null);
 
   // Interactive headless session state
   const [busy, setBusy] = useState(false);
@@ -127,6 +139,8 @@ export function AccountOnboardDialog({
     setZaiApiKey("");
     setWireApi("chat_completions");
     setRegion("global");
+    setTestingConn(false);
+    setTestResult(null);
 
     if (initialAccount) {
       const prov = (ACCOUNT_PROVIDERS.includes(initialAccount.provider as AccountProviderId)
@@ -143,6 +157,15 @@ export function AccountOnboardDialog({
       setForkRepo(typeof meta.fork_repo === "string" ? meta.fork_repo : "");
       setBaseUrl(typeof meta.base_url === "string" ? meta.base_url : "");
       setModelsCsv(Array.isArray(meta.models) ? meta.models.join(", ") : "");
+      const pr = (initialAccount.pricing ?? (meta.pricing as AccountPricing | undefined)) || {};
+      setPriceInput(pr.input_per_1m_usd != null ? String(pr.input_per_1m_usd) : "");
+      setPriceOutput(pr.output_per_1m_usd != null ? String(pr.output_per_1m_usd) : "");
+      setPriceCacheHit(pr.cache_hit_per_1m_usd != null ? String(pr.cache_hit_per_1m_usd) : "");
+      setPriceCacheMiss(pr.cache_miss_per_1m_usd != null ? String(pr.cache_miss_per_1m_usd) : "");
+      const dB = initialAccount.daily_budget_usd ?? (meta.daily_budget_usd as number | null | undefined);
+      const wB = initialAccount.weekly_budget_usd ?? (meta.weekly_budget_usd as number | null | undefined);
+      setDailyBudgetUsd(dB != null && dB > 0 ? String(dB) : "");
+      setWeeklyBudgetUsd(wB != null && wB > 0 ? String(wB) : "");
     } else {
       const defaultProv: AccountProviderId = "codex_sub";
       setName("");
@@ -155,6 +178,12 @@ export function AccountOnboardDialog({
       setForkRepo("");
       setBaseUrl("");
       setModelsCsv("");
+      setPriceInput("");
+      setPriceOutput("");
+      setPriceCacheHit("");
+      setPriceCacheMiss("");
+      setDailyBudgetUsd("");
+      setWeeklyBudgetUsd("");
     }
   }, [open, initialAccount]);
 
@@ -251,6 +280,26 @@ export function AccountOnboardDialog({
           if (baseUrl.trim()) body.base_url = baseUrl.trim();
           const parsedModels = parseModelsCsv(modelsCsv);
           if (parsedModels.length > 0) body.models = parsedModels;
+          const pricing: Record<string, number> = {};
+          const parseNonNeg = (s: string) => {
+            const tr = s.trim();
+            if (!tr) return null;
+            const n = Number(tr);
+            return Number.isFinite(n) && n >= 0 ? n : null;
+          };
+          const pIn = parseNonNeg(priceInput);
+          const pOut = parseNonNeg(priceOutput);
+          const pHit = parseNonNeg(priceCacheHit);
+          const pMiss = parseNonNeg(priceCacheMiss);
+          if (pIn !== null) pricing.input_per_1m_usd = pIn;
+          if (pOut !== null) pricing.output_per_1m_usd = pOut;
+          if (pHit !== null) pricing.cache_hit_per_1m_usd = pHit;
+          if (pMiss !== null) pricing.cache_miss_per_1m_usd = pMiss;
+          if (Object.keys(pricing).length > 0) body.pricing = pricing;
+          const dB = parseNonNeg(dailyBudgetUsd);
+          const wB = parseNonNeg(weeklyBudgetUsd);
+          if (dB !== null && dB > 0) body.daily_budget_usd = dB;
+          if (wB !== null && wB > 0) body.weekly_budget_usd = wB;
         }
         if (provider === "openai_compat") {
           body.wire_api = wireApi;
@@ -318,6 +367,39 @@ export function AccountOnboardDialog({
       setSession(cancelled);
     } catch (err) {
       notifyError(err);
+    }
+  }
+
+  const isApiKeyDirectMode = authMode === "direct" && isOpenApiProvider(provider);
+
+  async function handleTestConnection() {
+    if (!isApiKeyDirectMode || testingConn || !apiKey.trim()) return;
+    setTestingConn(true);
+    setTestResult(null);
+    try {
+      const payload: Record<string, unknown> = {
+        provider,
+        api_key: apiKey.trim(),
+      };
+      if (baseUrl.trim()) payload.base_url = baseUrl.trim();
+      if (provider === "openai_compat") payload.wire_api = wireApi;
+      if (provider === "zai" || provider === "minimax") payload.region = region;
+      const parsedModels = parseModelsCsv(modelsCsv);
+      if (parsedModels.length > 0) payload.models = parsedModels;
+      const res = await api<AccountTestConnectionPayload>("POST", "accounts/test-connection", payload);
+      setTestResult(res);
+    } catch (err) {
+      const apiErr = err instanceof ApiError ? err : new ApiError(0, "error", String(err));
+      setTestResult({
+        ok: false,
+        status_code: apiErr.status || null,
+        latency_ms: 0,
+        endpoint: baseUrl.trim(),
+        model: null,
+        message: apiErr.detail || apiErr.code,
+      });
+    } finally {
+      setTestingConn(false);
     }
   }
 
@@ -518,6 +600,92 @@ export function AccountOnboardDialog({
                           className={inputClass}
                         />
                       </label>
+
+                      <div className="pt-2 border-t border-[var(--border-subtle)] flex flex-col gap-2">
+                        <div className="text-[11px] font-medium text-[var(--fg-secondary)]">
+                          {t("accounts.pricingSection")}
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <label className="flex flex-col gap-1 text-[11px] text-[var(--fg-secondary)]">
+                            <span>{t("accounts.fieldPriceInput")}</span>
+                            <input
+                              type="number"
+                              min={0}
+                              step="any"
+                              disabled={busy}
+                              placeholder="0.00"
+                              value={priceInput}
+                              onChange={(e) => setPriceInput(e.target.value)}
+                              className={inputClass}
+                            />
+                          </label>
+                          <label className="flex flex-col gap-1 text-[11px] text-[var(--fg-secondary)]">
+                            <span>{t("accounts.fieldPriceOutput")}</span>
+                            <input
+                              type="number"
+                              min={0}
+                              step="any"
+                              disabled={busy}
+                              placeholder="0.00"
+                              value={priceOutput}
+                              onChange={(e) => setPriceOutput(e.target.value)}
+                              className={inputClass}
+                            />
+                          </label>
+                          <label className="flex flex-col gap-1 text-[11px] text-[var(--fg-secondary)]">
+                            <span>{t("accounts.fieldPriceCacheHit")}</span>
+                            <input
+                              type="number"
+                              min={0}
+                              step="any"
+                              disabled={busy}
+                              placeholder="0.00"
+                              value={priceCacheHit}
+                              onChange={(e) => setPriceCacheHit(e.target.value)}
+                              className={inputClass}
+                            />
+                          </label>
+                          <label className="flex flex-col gap-1 text-[11px] text-[var(--fg-secondary)]">
+                            <span>{t("accounts.fieldPriceCacheMiss")}</span>
+                            <input
+                              type="number"
+                              min={0}
+                              step="any"
+                              disabled={busy}
+                              placeholder="0.00"
+                              value={priceCacheMiss}
+                              onChange={(e) => setPriceCacheMiss(e.target.value)}
+                              className={inputClass}
+                            />
+                          </label>
+                          <label className="flex flex-col gap-1 text-[11px] text-[var(--fg-secondary)]">
+                            <span>{t("accounts.fieldDailyBudgetUsd")}</span>
+                            <input
+                              type="number"
+                              min={0}
+                              step="any"
+                              disabled={busy}
+                              placeholder="0 = unlimited"
+                              value={dailyBudgetUsd}
+                              onChange={(e) => setDailyBudgetUsd(e.target.value)}
+                              className={inputClass}
+                            />
+                          </label>
+                          <label className="flex flex-col gap-1 text-[11px] text-[var(--fg-secondary)]">
+                            <span>{t("accounts.fieldWeeklyBudgetUsd")}</span>
+                            <input
+                              type="number"
+                              min={0}
+                              step="any"
+                              disabled={busy}
+                              placeholder="0 = unlimited"
+                              value={weeklyBudgetUsd}
+                              onChange={(e) => setWeeklyBudgetUsd(e.target.value)}
+                              className={inputClass}
+                            />
+                          </label>
+                        </div>
+                      </div>
                     </>
                   ) : null}
 
@@ -639,21 +807,49 @@ export function AccountOnboardDialog({
                 </label>
               </div>
 
-              <div className="mt-2 flex items-center justify-end gap-2">
-                <Dialog.Close asChild>
-                  <Button type="button" variant="secondary" disabled={busy}>
-                    {t("common.cancel")}
+              {testResult ? (
+                <div
+                  role="status"
+                  className={[
+                    "rounded-md border px-3 py-2 text-[12px] font-mono-tabular break-all",
+                    testResult.ok
+                      ? "border-[var(--status-ok-border)] bg-[var(--status-ok-bg)] text-[var(--status-ok-fg)]"
+                      : "border-[var(--status-err-border)] bg-[var(--status-err-bg)] text-[var(--status-err-fg)]",
+                  ].join(" ")}
+                >
+                  {testResult.message}
+                </div>
+              ) : null}
+
+              <div className="mt-2 flex items-center justify-between gap-2">
+                <div>
+                  {isApiKeyDirectMode ? (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={busy || testingConn || !apiKey.trim()}
+                      onClick={handleTestConnection}
+                    >
+                      {testingConn ? t("accounts.testingConnection") : t("accounts.testConnection")}
+                    </Button>
+                  ) : null}
+                </div>
+                <div className="flex items-center gap-2">
+                  <Dialog.Close asChild>
+                    <Button type="button" variant="secondary" disabled={busy}>
+                      {t("common.cancel")}
+                    </Button>
+                  </Dialog.Close>
+                  <Button type="submit" variant="primary" disabled={busy || !name.trim()}>
+                    {authMode === "direct"
+                      ? busy
+                        ? t("accounts.creatingAccount")
+                        : t("accounts.createAccount")
+                      : busy
+                        ? t("accounts.startingLogin")
+                        : t("accounts.startLogin")}
                   </Button>
-                </Dialog.Close>
-                <Button type="submit" variant="primary" disabled={busy || !name.trim()}>
-                  {authMode === "direct"
-                    ? busy
-                      ? t("accounts.creatingAccount")
-                      : t("accounts.createAccount")
-                    : busy
-                      ? t("accounts.startingLogin")
-                      : t("accounts.startLogin")}
-                </Button>
+                </div>
               </div>
             </form>
           ) : (

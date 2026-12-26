@@ -739,6 +739,19 @@ export const zhMessages: Record<MessageKey, string> = {
   "toast.sessionRevoked": "会话 #{id} 已吊销",
   "toast.otherSessionsRevoked": "已吊销 {count} 个其他会话",
   "toast.actionFailed": "操作失败",
+  "accounts.pricingSection": "单价配置（美元 / 每 1M Token）",
+  "accounts.fieldPriceInput": "输入价格 ($ / 1M)",
+  "accounts.fieldPriceOutput": "输出价格 ($ / 1M)",
+  "accounts.fieldPriceCacheHit": "Cache Hit ($ / 1M)",
+  "accounts.fieldPriceCacheMiss": "Cache Miss ($ / 1M)",
+  "accounts.fieldDailyBudgetUsd": "每日消费上限（美元）",
+  "accounts.fieldWeeklyBudgetUsd": "每周消费上限（美元）",
+  "accounts.limitsApiKeyHint": "API Key 账号按每 1M Token 美元单价计费，并使用每日/每周美元金额作为消费上限（0 或留空为不限）。",
+  "accounts.testConnection": "测试连接",
+  "accounts.testingConnection": "测试中...",
+  "accounts.daySpendUsd": "今日消费（美元）",
+  "accounts.weekSpendUsd": "本周消费（美元）",
+  "accounts.apiBillingMetered": "按美元单价计费",
 };
 
 export const ENUM_ZH_LABELS: Record<string, string> = {

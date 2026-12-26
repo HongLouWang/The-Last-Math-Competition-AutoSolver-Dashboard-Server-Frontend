@@ -20,6 +20,7 @@ import {
 } from "../../types";
 import { formatLocalTimestamp } from "../../utils/time";
 import { AccountDetailSheet } from "./AccountDetailSheet";
+import { isApiKeyAccountSummary } from "./AccountLimitsDialog";
 import { AccountOnboardDialog } from "./AccountOnboardDialog";
 import { AccountReadingsList } from "./AccountReadingsList";
 
@@ -37,7 +38,29 @@ function formatCompact(value: number): string {
   return String(value);
 }
 
+function formatUsd(val: number): string {
+  if (val >= 1) return `$${val.toFixed(2)}`;
+  if (val > 0) return `$${val.toFixed(4)}`;
+  return "$0.00";
+}
+
 function formatUsageLimit(acct: AccountSummary): string {
+  if (isApiKeyAccountSummary(acct)) {
+    const daySpent = acct.day_cost_usd ?? 0;
+    const weekSpent = acct.week_cost_usd ?? 0;
+    const dCap = acct.daily_budget_usd;
+    const wCap = acct.weekly_budget_usd;
+    if (dCap != null && dCap > 0) {
+      return `${formatUsd(daySpent)} / $${dCap.toFixed(2)} (d)`;
+    }
+    if (wCap != null && wCap > 0) {
+      return `${formatUsd(weekSpent)} / $${wCap.toFixed(2)} (w)`;
+    }
+    if (daySpent > 0 || weekSpent > 0) {
+      return `${formatUsd(daySpent)} (d) · ${formatUsd(weekSpent)} (w)`;
+    }
+    return "$0.00 / ∞";
+  }
   const parts: string[] = [];
   if (acct.daily_token_limit != null || (acct.day_tokens ?? 0) > 0) {
     const used = formatCompact(acct.day_tokens ?? 0);
@@ -240,7 +263,14 @@ export function AccountsPage() {
       {
         key: "quotaWindows",
         header: t("accounts.colQuotaWindows"),
-        render: (acct) => <AccountReadingsList readings={acct.readings} compact />,
+        render: (acct) =>
+          isApiKeyAccountSummary(acct) ? (
+            <span className="font-mono-tabular text-[11px] text-[var(--fg-secondary)]">
+              {t("accounts.apiBillingMetered")}
+            </span>
+          ) : (
+            <AccountReadingsList readings={acct.readings} compact />
+          ),
       },
       {
         key: "tokenExpiry",

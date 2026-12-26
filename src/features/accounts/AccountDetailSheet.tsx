@@ -11,7 +11,7 @@ import { useToast } from "../../components/ui/ToastProvider";
 import { useI18n } from "../../i18n/I18nContext";
 import type { AccountDetailPayload } from "../../types";
 import { formatLocalTimestamp } from "../../utils/time";
-import { AccountLimitsDialog } from "./AccountLimitsDialog";
+import { AccountLimitsDialog, isApiKeyAccountSummary } from "./AccountLimitsDialog";
 import { AccountOnboardDialog } from "./AccountOnboardDialog";
 import { AccountReadingsList } from "./AccountReadingsList";
 import { QuotaSnapshotsChart } from "./QuotaSnapshotsChart";
@@ -391,36 +391,70 @@ export function AccountDetailSheet({ accountName, onClose, onMutated }: AccountD
               <h3 className="m-0 text-[13px] leading-5 font-semibold text-[var(--fg-primary)]">
                 {t("accounts.currentQuotaTitle")}
               </h3>
-              <AccountReadingsList readings={acct.readings} />
-              <div className="grid grid-cols-3 gap-3 text-[12px] font-mono-tabular pt-1 border-t border-[var(--border-subtle)]">
-                <div>
-                  <div className="text-[11px] uppercase tracking-[0.04em] text-[var(--fg-muted)]">
-                    {t("accounts.dayTokens")}
+              {isApiKeyAccountSummary(acct) ? (
+                <div className="grid grid-cols-3 gap-3 text-[12px] font-mono-tabular">
+                  <div>
+                    <div className="text-[11px] uppercase tracking-[0.04em] text-[var(--fg-muted)]">
+                      {t("accounts.daySpendUsd")}
+                    </div>
+                    <div className="mt-0.5 text-[var(--fg-primary)]">
+                      ${(acct.day_cost_usd ?? 0).toFixed(4)}
+                      {acct.daily_budget_usd != null ? ` / $${acct.daily_budget_usd.toFixed(2)}` : " / ∞"}
+                    </div>
                   </div>
-                  <div className="mt-0.5 text-[var(--fg-primary)]">
-                    {(acct.day_tokens ?? 0).toLocaleString()}
-                    {acct.daily_token_limit != null ? ` / ${acct.daily_token_limit.toLocaleString()}` : ""}
+                  <div>
+                    <div className="text-[11px] uppercase tracking-[0.04em] text-[var(--fg-muted)]">
+                      {t("accounts.weekSpendUsd")}
+                    </div>
+                    <div className="mt-0.5 text-[var(--fg-primary)]">
+                      ${(acct.week_cost_usd ?? 0).toFixed(4)}
+                      {acct.weekly_budget_usd != null ? ` / $${acct.weekly_budget_usd.toFixed(2)}` : " / ∞"}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] uppercase tracking-[0.04em] text-[var(--fg-muted)]">
+                      {t("accounts.dayRequests")}
+                    </div>
+                    <div className="mt-0.5 text-[var(--fg-primary)]">
+                      {(acct.day_requests ?? 0).toLocaleString()}
+                      {acct.daily_request_limit != null ? ` / ${acct.daily_request_limit.toLocaleString()}` : ""}
+                    </div>
                   </div>
                 </div>
-                <div>
-                  <div className="text-[11px] uppercase tracking-[0.04em] text-[var(--fg-muted)]">
-                    {t("accounts.weekTokens")}
+              ) : (
+                <>
+                  <AccountReadingsList readings={acct.readings} />
+                  <div className="grid grid-cols-3 gap-3 text-[12px] font-mono-tabular pt-1 border-t border-[var(--border-subtle)]">
+                    <div>
+                      <div className="text-[11px] uppercase tracking-[0.04em] text-[var(--fg-muted)]">
+                        {t("accounts.dayTokens")}
+                      </div>
+                      <div className="mt-0.5 text-[var(--fg-primary)]">
+                        {(acct.day_tokens ?? 0).toLocaleString()}
+                        {acct.daily_token_limit != null ? ` / ${acct.daily_token_limit.toLocaleString()}` : ""}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[11px] uppercase tracking-[0.04em] text-[var(--fg-muted)]">
+                        {t("accounts.weekTokens")}
+                      </div>
+                      <div className="mt-0.5 text-[var(--fg-primary)]">
+                        {(acct.week_tokens ?? 0).toLocaleString()}
+                        {acct.weekly_token_limit != null ? ` / ${acct.weekly_token_limit.toLocaleString()}` : ""}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[11px] uppercase tracking-[0.04em] text-[var(--fg-muted)]">
+                        {t("accounts.dayRequests")}
+                      </div>
+                      <div className="mt-0.5 text-[var(--fg-primary)]">
+                        {(acct.day_requests ?? 0).toLocaleString()}
+                        {acct.daily_request_limit != null ? ` / ${acct.daily_request_limit.toLocaleString()}` : ""}
+                      </div>
+                    </div>
                   </div>
-                  <div className="mt-0.5 text-[var(--fg-primary)]">
-                    {(acct.week_tokens ?? 0).toLocaleString()}
-                    {acct.weekly_token_limit != null ? ` / ${acct.weekly_token_limit.toLocaleString()}` : ""}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-[11px] uppercase tracking-[0.04em] text-[var(--fg-muted)]">
-                    {t("accounts.dayRequests")}
-                  </div>
-                  <div className="mt-0.5 text-[var(--fg-primary)]">
-                    {(acct.day_requests ?? 0).toLocaleString()}
-                    {acct.daily_request_limit != null ? ` / ${acct.daily_request_limit.toLocaleString()}` : ""}
-                  </div>
-                </div>
-              </div>
+                </>
+              )}
             </section>
 
             {/* Quota Snapshots Chart */}

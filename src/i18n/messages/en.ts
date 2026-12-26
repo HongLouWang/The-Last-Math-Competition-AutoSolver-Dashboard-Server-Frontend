@@ -739,6 +739,19 @@ export const enMessages = {
   "toast.sessionRevoked": "Session #{id} revoked",
   "toast.otherSessionsRevoked": "Revoked {count} other session(s)",
   "toast.actionFailed": "Action failed",
+  "accounts.pricingSection": "Pricing (USD / 1M tokens)",
+  "accounts.fieldPriceInput": "Input ($ / 1M)",
+  "accounts.fieldPriceOutput": "Output ($ / 1M)",
+  "accounts.fieldPriceCacheHit": "Cache Hit ($ / 1M)",
+  "accounts.fieldPriceCacheMiss": "Cache Miss ($ / 1M)",
+  "accounts.fieldDailyBudgetUsd": "Daily Budget Limit (USD)",
+  "accounts.fieldWeeklyBudgetUsd": "Weekly Budget Limit (USD)",
+  "accounts.limitsApiKeyHint": "API-key accounts are metered in USD using per-1M-token pricing and daily/weekly USD budgets (0 or blank = unlimited).",
+  "accounts.testConnection": "Test Connection",
+  "accounts.testingConnection": "Testing...",
+  "accounts.daySpendUsd": "Day Spend (USD)",
+  "accounts.weekSpendUsd": "Week Spend (USD)",
+  "accounts.apiBillingMetered": "Metered by USD pricing",
 } as const;
 
 export type MessageKey = keyof typeof enMessages;

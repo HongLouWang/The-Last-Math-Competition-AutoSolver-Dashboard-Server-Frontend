@@ -5,7 +5,7 @@ import { ApiError, api } from "../../api/client";
 import { Button } from "../../components/ui/Button";
 import { useToast } from "../../components/ui/ToastProvider";
 import { useI18n } from "../../i18n/I18nContext";
-import type { AccountSummary } from "../../types";
+import type { AccountPricing, AccountSummary } from "../../types";
 
 const ACCOUNT_ROLES = ["triage", "prover", "reviewer", "sync", "submit"] as const;
 
@@ -27,6 +27,11 @@ function limitToString(val: number | null | undefined): string {
   return String(Math.trunc(val));
 }
 
+function usdToString(val: number | null | undefined): string {
+  if (val === null || val === undefined || !Number.isFinite(val) || val < 0) return "";
+  return String(val);
+}
+
 function parseOptionalPercentToFraction(raw: string): number | null {
   const trimmed = raw.trim();
   if (trimmed === "") return null;
@@ -43,10 +48,30 @@ function parseOptionalInt(raw: string): number | null {
   return Number.isFinite(n) ? Math.trunc(n) : null;
 }
 
+function parseOptionalFloat(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (trimmed === "") return null;
+  const n = Number(trimmed);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
+
 function parseOptionalCap(raw: string): number | null {
   const parsed = parseOptionalInt(raw);
   if (parsed === null || parsed <= 0) return null;
   return parsed;
+}
+
+function parseOptionalUsdBudget(raw: string): number | null {
+  const parsed = parseOptionalFloat(raw);
+  if (parsed === null || parsed <= 0) return null;
+  return parsed;
+}
+
+export function isApiKeyAccountSummary(account: AccountSummary | null | undefined): boolean {
+  if (!account) return false;
+  if (account.is_api_key) return true;
+  if (account.metadata?.auth_mode === "api_key") return true;
+  return ["openai_compat", "anthropic_compat", "gemini_api"].includes(account.provider);
 }
 
 export function AccountLimitsDialog({ account, open, onOpenChange, onSaved }: AccountLimitsDialogProps) {
@@ -61,9 +86,16 @@ export function AccountLimitsDialog({ account, open, onOpenChange, onSaved }: Ac
   const [dailyTokenLimit, setDailyTokenLimit] = useState("0");
   const [weeklyTokenLimit, setWeeklyTokenLimit] = useState("0");
   const [dailyRequestLimit, setDailyRequestLimit] = useState("0");
+  const [priceInput, setPriceInput] = useState("");
+  const [priceOutput, setPriceOutput] = useState("");
+  const [priceCacheHit, setPriceCacheHit] = useState("");
+  const [priceCacheMiss, setPriceCacheMiss] = useState("");
+  const [dailyBudgetUsd, setDailyBudgetUsd] = useState("");
+  const [weeklyBudgetUsd, setWeeklyBudgetUsd] = useState("");
   const [modelsCsv, setModelsCsv] = useState("");
   const [saving, setSaving] = useState(false);
 
+  const isApiKey = isApiKeyAccountSummary(account);
   const isOpenProvider = Boolean(
     account &&
       ["zai", "minimax", "openai_compat", "anthropic_compat", "gemini_api"].includes(account.provider)
@@ -79,6 +111,18 @@ export function AccountLimitsDialog({ account, open, onOpenChange, onSaved }: Ac
     setDailyTokenLimit(limitToString(account.daily_token_limit));
     setWeeklyTokenLimit(limitToString(account.weekly_token_limit));
     setDailyRequestLimit(limitToString(account.daily_request_limit));
+
+    const pr: AccountPricing =
+      account.pricing ?? ((account.metadata?.pricing as AccountPricing | undefined) || {});
+    setPriceInput(usdToString(pr.input_per_1m_usd));
+    setPriceOutput(usdToString(pr.output_per_1m_usd));
+    setPriceCacheHit(usdToString(pr.cache_hit_per_1m_usd));
+    setPriceCacheMiss(usdToString(pr.cache_miss_per_1m_usd));
+    const dBudget = account.daily_budget_usd ?? (account.metadata?.daily_budget_usd as number | null | undefined);
+    const wBudget = account.weekly_budget_usd ?? (account.metadata?.weekly_budget_usd as number | null | undefined);
+    setDailyBudgetUsd(dBudget != null && dBudget > 0 ? String(dBudget) : "");
+    setWeeklyBudgetUsd(wBudget != null && wBudget > 0 ? String(wBudget) : "");
+
     const metaModels = account.metadata?.models;
     setModelsCsv(Array.isArray(metaModels) ? metaModels.join(", ") : "");
   }, [open, account]);
@@ -99,12 +143,29 @@ export function AccountLimitsDialog({ account, open, onOpenChange, onSaved }: Ac
       priority: parsedPriority !== null && parsedPriority >= 0 ? parsedPriority : account.priority,
       max_concurrent:
         parsedMaxConcurrent !== null && parsedMaxConcurrent >= 0 ? parsedMaxConcurrent : account.max_concurrent,
-      weekly_min: parseOptionalPercentToFraction(weeklyMinPct),
-      five_hour_min: parseOptionalPercentToFraction(fiveHourMinPct),
-      daily_token_limit: parseOptionalCap(dailyTokenLimit),
-      weekly_token_limit: parseOptionalCap(weeklyTokenLimit),
       daily_request_limit: parseOptionalCap(dailyRequestLimit),
     };
+
+    if (isApiKey) {
+      const pricing: Record<string, number> = {};
+      const pIn = parseOptionalFloat(priceInput);
+      const pOut = parseOptionalFloat(priceOutput);
+      const pHit = parseOptionalFloat(priceCacheHit);
+      const pMiss = parseOptionalFloat(priceCacheMiss);
+      if (pIn !== null) pricing.input_per_1m_usd = pIn;
+      if (pOut !== null) pricing.output_per_1m_usd = pOut;
+      if (pHit !== null) pricing.cache_hit_per_1m_usd = pHit;
+      if (pMiss !== null) pricing.cache_miss_per_1m_usd = pMiss;
+      payload.pricing = pricing;
+      payload.daily_budget_usd = parseOptionalUsdBudget(dailyBudgetUsd);
+      payload.weekly_budget_usd = parseOptionalUsdBudget(weeklyBudgetUsd);
+    } else {
+      payload.weekly_min = parseOptionalPercentToFraction(weeklyMinPct);
+      payload.five_hour_min = parseOptionalPercentToFraction(fiveHourMinPct);
+      payload.daily_token_limit = parseOptionalCap(dailyTokenLimit);
+      payload.weekly_token_limit = parseOptionalCap(weeklyTokenLimit);
+    }
+
     if (isOpenProvider) {
       payload.models = modelsCsv
         .split(",")
@@ -147,7 +208,7 @@ export function AccountLimitsDialog({ account, open, onOpenChange, onSaved }: Ac
                 {t("accounts.limitsTitle", { name: account?.name ?? "" })}
               </Dialog.Title>
               <Dialog.Description className="m-0 mt-1 text-[12px] leading-4 text-[var(--fg-secondary)]">
-                {t("accounts.limitsBlankHint")}
+                {isApiKey ? t("accounts.limitsApiKeyHint") : t("accounts.limitsBlankHint")}
               </Dialog.Description>
             </div>
             <Dialog.Close
@@ -214,87 +275,209 @@ export function AccountLimitsDialog({ account, open, onOpenChange, onSaved }: Ac
                 />
               </label>
 
-              <div className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)]">
-                <label htmlFor="acct-limit-weekly-floor">{t("accounts.fieldWeeklyFloor")}</label>
-                <div className="relative flex items-center">
-                  <input
-                    id="acct-limit-weekly-floor"
-                    type="number"
-                    min={0}
-                    max={100}
-                    step={0.1}
-                    disabled={saving}
-                    placeholder={t("accounts.percentPlaceholder")}
-                    value={weeklyMinPct}
-                    onChange={(e) => setWeeklyMinPct(e.target.value)}
-                    className={`${inputClass} pr-7`}
-                  />
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute right-2.5 text-[12px] font-mono-tabular text-[var(--fg-muted)]"
-                  >
-                    %
-                  </span>
-                </div>
-              </div>
+              {isApiKey ? (
+                <>
+                  <div className="sm:col-span-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-sidebar)]/40 p-3 flex flex-col gap-2.5">
+                    <div className="text-[12px] font-medium text-[var(--fg-primary)]">
+                      {t("accounts.pricingSection")}
+                    </div>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <label className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)]">
+                        <span>{t("accounts.fieldPriceInput")}</span>
+                        <input
+                          id="acct-limit-price-input"
+                          type="number"
+                          min={0}
+                          step="any"
+                          disabled={saving}
+                          placeholder="0.00"
+                          value={priceInput}
+                          onChange={(e) => setPriceInput(e.target.value)}
+                          className={inputClass}
+                        />
+                      </label>
+                      <label className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)]">
+                        <span>{t("accounts.fieldPriceOutput")}</span>
+                        <input
+                          id="acct-limit-price-output"
+                          type="number"
+                          min={0}
+                          step="any"
+                          disabled={saving}
+                          placeholder="0.00"
+                          value={priceOutput}
+                          onChange={(e) => setPriceOutput(e.target.value)}
+                          className={inputClass}
+                        />
+                      </label>
+                      <label className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)]">
+                        <span>{t("accounts.fieldPriceCacheHit")}</span>
+                        <input
+                          id="acct-limit-price-cache-hit"
+                          type="number"
+                          min={0}
+                          step="any"
+                          disabled={saving}
+                          placeholder="0.00"
+                          value={priceCacheHit}
+                          onChange={(e) => setPriceCacheHit(e.target.value)}
+                          className={inputClass}
+                        />
+                      </label>
+                      <label className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)]">
+                        <span>{t("accounts.fieldPriceCacheMiss")}</span>
+                        <input
+                          id="acct-limit-price-cache-miss"
+                          type="number"
+                          min={0}
+                          step="any"
+                          disabled={saving}
+                          placeholder="0.00"
+                          value={priceCacheMiss}
+                          onChange={(e) => setPriceCacheMiss(e.target.value)}
+                          className={inputClass}
+                        />
+                      </label>
+                    </div>
+                  </div>
 
-              <div className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)]">
-                <label htmlFor="acct-limit-five-hour-floor">{t("accounts.fieldFiveHourFloor")}</label>
-                <div className="relative flex items-center">
-                  <input
-                    id="acct-limit-five-hour-floor"
-                    type="number"
-                    min={0}
-                    max={100}
-                    step={0.1}
-                    disabled={saving}
-                    placeholder={t("accounts.percentPlaceholder")}
-                    value={fiveHourMinPct}
-                    onChange={(e) => setFiveHourMinPct(e.target.value)}
-                    className={`${inputClass} pr-7`}
-                  />
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute right-2.5 text-[12px] font-mono-tabular text-[var(--fg-muted)]"
-                  >
-                    %
-                  </span>
-                </div>
-              </div>
+                  <div className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)]">
+                    <label htmlFor="acct-limit-daily-budget">{t("accounts.fieldDailyBudgetUsd")}</label>
+                    <div className="relative flex items-center">
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute left-2.5 text-[12px] font-mono-tabular text-[var(--fg-muted)]"
+                      >
+                        $
+                      </span>
+                      <input
+                        id="acct-limit-daily-budget"
+                        type="number"
+                        min={0}
+                        step="any"
+                        disabled={saving}
+                        placeholder="0"
+                        value={dailyBudgetUsd}
+                        onChange={(e) => setDailyBudgetUsd(e.target.value)}
+                        className={`${inputClass} pl-6`}
+                      />
+                    </div>
+                    <span className="text-[11px] text-[var(--fg-muted)]">
+                      {t("accounts.zeroUnlimitedHint")}
+                    </span>
+                  </div>
 
-              <div className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)]">
-                <label htmlFor="acct-limit-daily-tokens">{t("accounts.fieldDailyTokenLimit")}</label>
-                <input
-                  id="acct-limit-daily-tokens"
-                  type="number"
-                  min={0}
-                  step={1}
-                  disabled={saving}
-                  value={dailyTokenLimit}
-                  onChange={(e) => setDailyTokenLimit(e.target.value)}
-                  className={inputClass}
-                />
-                <span className="text-[11px] text-[var(--fg-muted)]">
-                  {t("accounts.zeroUnlimitedHint")}
-                </span>
-              </div>
+                  <div className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)]">
+                    <label htmlFor="acct-limit-weekly-budget">{t("accounts.fieldWeeklyBudgetUsd")}</label>
+                    <div className="relative flex items-center">
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute left-2.5 text-[12px] font-mono-tabular text-[var(--fg-muted)]"
+                      >
+                        $
+                      </span>
+                      <input
+                        id="acct-limit-weekly-budget"
+                        type="number"
+                        min={0}
+                        step="any"
+                        disabled={saving}
+                        placeholder="0"
+                        value={weeklyBudgetUsd}
+                        onChange={(e) => setWeeklyBudgetUsd(e.target.value)}
+                        className={`${inputClass} pl-6`}
+                      />
+                    </div>
+                    <span className="text-[11px] text-[var(--fg-muted)]">
+                      {t("accounts.zeroUnlimitedHint")}
+                    </span>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)]">
+                    <label htmlFor="acct-limit-weekly-floor">{t("accounts.fieldWeeklyFloor")}</label>
+                    <div className="relative flex items-center">
+                      <input
+                        id="acct-limit-weekly-floor"
+                        type="number"
+                        min={0}
+                        max={100}
+                        step={0.1}
+                        disabled={saving}
+                        placeholder={t("accounts.percentPlaceholder")}
+                        value={weeklyMinPct}
+                        onChange={(e) => setWeeklyMinPct(e.target.value)}
+                        className={`${inputClass} pr-7`}
+                      />
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute right-2.5 text-[12px] font-mono-tabular text-[var(--fg-muted)]"
+                      >
+                        %
+                      </span>
+                    </div>
+                  </div>
 
-              <div className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)]">
-                <label htmlFor="acct-limit-weekly-tokens">{t("accounts.fieldWeeklyTokenLimit")}</label>
-                <input
-                  id="acct-limit-weekly-tokens"
-                  type="number"
-                  min={0}
-                  step={1}
-                  disabled={saving}
-                  value={weeklyTokenLimit}
-                  onChange={(e) => setWeeklyTokenLimit(e.target.value)}
-                  className={inputClass}
-                />
-                <span className="text-[11px] text-[var(--fg-muted)]">
-                  {t("accounts.zeroUnlimitedHint")}
-                </span>
-              </div>
+                  <div className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)]">
+                    <label htmlFor="acct-limit-five-hour-floor">{t("accounts.fieldFiveHourFloor")}</label>
+                    <div className="relative flex items-center">
+                      <input
+                        id="acct-limit-five-hour-floor"
+                        type="number"
+                        min={0}
+                        max={100}
+                        step={0.1}
+                        disabled={saving}
+                        placeholder={t("accounts.percentPlaceholder")}
+                        value={fiveHourMinPct}
+                        onChange={(e) => setFiveHourMinPct(e.target.value)}
+                        className={`${inputClass} pr-7`}
+                      />
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute right-2.5 text-[12px] font-mono-tabular text-[var(--fg-muted)]"
+                      >
+                        %
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)]">
+                    <label htmlFor="acct-limit-daily-tokens">{t("accounts.fieldDailyTokenLimit")}</label>
+                    <input
+                      id="acct-limit-daily-tokens"
+                      type="number"
+                      min={0}
+                      step={1}
+                      disabled={saving}
+                      value={dailyTokenLimit}
+                      onChange={(e) => setDailyTokenLimit(e.target.value)}
+                      className={inputClass}
+                    />
+                    <span className="text-[11px] text-[var(--fg-muted)]">
+                      {t("accounts.zeroUnlimitedHint")}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)]">
+                    <label htmlFor="acct-limit-weekly-tokens">{t("accounts.fieldWeeklyTokenLimit")}</label>
+                    <input
+                      id="acct-limit-weekly-tokens"
+                      type="number"
+                      min={0}
+                      step={1}
+                      disabled={saving}
+                      value={weeklyTokenLimit}
+                      onChange={(e) => setWeeklyTokenLimit(e.target.value)}
+                      className={inputClass}
+                    />
+                    <span className="text-[11px] text-[var(--fg-muted)]">
+                      {t("accounts.zeroUnlimitedHint")}
+                    </span>
+                  </div>
+                </>
+              )}
 
               <div className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)] sm:col-span-2">
                 <label htmlFor="acct-limit-daily-requests">{t("accounts.fieldDailyRequestLimit")}</label>
