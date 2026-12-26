@@ -340,6 +340,11 @@ export const zhMessages: Record<MessageKey, string> = {
   "taskDetail.traceLive": "实时",
   "taskDetail.traceAllKinds": "全部类型",
   "taskDetail.traceNoTokens": "暂无 Token 用量记录",
+  "taskDetail.traceTokensUnit": "tokens",
+  "taskDetail.traceTokenInput": "输入 (Input)",
+  "taskDetail.traceTokenOutput": "输出 (Output)",
+  "taskDetail.traceTokenCacheHit": "缓存命中 (Cache Hit)",
+  "taskDetail.traceTokenCacheMiss": "缓存未命中 (Cache Miss)",
 
   // Pull Requests List
   "prs.title": "拉取请求",

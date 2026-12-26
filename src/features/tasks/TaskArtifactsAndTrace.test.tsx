@@ -769,6 +769,8 @@ describe("Stage 3 Task 3: Task artifacts, agent trace, actions, and Problem unpr
                 failure_code: null,
                 input_tokens: 300,
                 output_tokens: 80,
+                cache_hit_tokens: 200,
+                cache_miss_tokens: 100,
                 started_at: "2026-12-26T06:00:00Z",
                 ended_at: null,
                 archived: false,
@@ -803,6 +805,8 @@ describe("Stage 3 Task 3: Task artifacts, agent trace, actions, and Problem unpr
               failure_code: null,
               input_tokens: 300,
               output_tokens: 80,
+              cache_hit_tokens: 200,
+              cache_miss_tokens: 100,
               started_at: "2026-12-26T06:00:00Z",
               ended_at: null,
               archived: false,
@@ -818,6 +822,11 @@ describe("Stage 3 Task 3: Task artifacts, agent trace, actions, and Problem unpr
                 content: "Live Lean 4 tactic exploration",
                 truncated: false,
                 ts: "2026-12-26T06:00:05Z",
+                duration_ms: 4200,
+                input_tokens: 300,
+                output_tokens: 80,
+                cache_hit_tokens: 200,
+                cache_miss_tokens: 100,
               },
             ],
             total: 1,
@@ -834,6 +843,10 @@ describe("Stage 3 Task 3: Task artifacts, agent trace, actions, and Problem unpr
     await waitFor(() => expect(screen.getByText("Live Lean 4 tactic exploration")).toBeInTheDocument());
     expect(screen.getAllByText("Running").length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByText("Unarchived")).not.toBeInTheDocument();
+    expect(screen.getByText("4.2s")).toBeInTheDocument();
+    expect(screen.getAllByText("380 tokens").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText("Cache Hit").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText("Cache Miss").length).toBeGreaterThanOrEqual(2);
     view.unmount();
   });
 });

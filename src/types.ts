@@ -530,6 +530,8 @@ export interface AgentRunSummary {
   failure_code: string | null;
   input_tokens: number | null;
   output_tokens: number | null;
+  cache_hit_tokens?: number | null;
+  cache_miss_tokens?: number | null;
   started_at: string | null;
   ended_at: string | null;
   archived: boolean;
@@ -552,6 +554,11 @@ export interface AgentStepItem {
   content: string;
   truncated: boolean;
   ts: string | null;
+  duration_ms?: number | null;
+  input_tokens?: number | null;
+  output_tokens?: number | null;
+  cache_hit_tokens?: number | null;
+  cache_miss_tokens?: number | null;
 }
 
 export interface AgentStepsPayload {

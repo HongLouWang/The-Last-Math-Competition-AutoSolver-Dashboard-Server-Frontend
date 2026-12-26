@@ -338,6 +338,11 @@ export const enMessages = {
   "taskDetail.traceLive": "Live",
   "taskDetail.traceAllKinds": "All kinds",
   "taskDetail.traceNoTokens": "No token usage recorded",
+  "taskDetail.traceTokensUnit": "tokens",
+  "taskDetail.traceTokenInput": "Input",
+  "taskDetail.traceTokenOutput": "Output",
+  "taskDetail.traceTokenCacheHit": "Cache Hit",
+  "taskDetail.traceTokenCacheMiss": "Cache Miss",
 
   // Pull Requests List
   "prs.title": "Pull Requests",

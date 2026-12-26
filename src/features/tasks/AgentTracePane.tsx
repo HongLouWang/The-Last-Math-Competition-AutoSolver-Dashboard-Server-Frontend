@@ -1,4 +1,4 @@
-import { AlertTriangle, Cpu, RefreshCw, Terminal } from "lucide-react";
+import { AlertTriangle, Clock, Coins, Cpu, RefreshCw, Terminal } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useResource } from "../../api/useResource";
 import { Pager } from "../../components/Pager";
@@ -33,13 +33,97 @@ function formatTimestamp(iso: string | null | undefined): string {
   return d.toISOString().replace("T", " ").slice(0, 19) + "Z";
 }
 
-function formatTokens(run: AgentRunSummary, emptyLabel: string): string {
-  if (run.input_tokens == null && run.output_tokens == null) {
-    return emptyLabel;
+function formatDuration(ms: number | null | undefined): string | null {
+  if (ms == null || !Number.isFinite(ms) || ms < 0) return null;
+  if (ms < 1000) return `${Math.round(ms)}ms`;
+  const totalSec = ms / 1000;
+  if (totalSec < 60) return `${totalSec.toFixed(1)}s`;
+  const sec = Math.floor(totalSec);
+  const mins = Math.floor(sec / 60);
+  const remSec = sec % 60;
+  if (mins < 60) return `${mins}m ${remSec}s`;
+  const hours = Math.floor(mins / 60);
+  const remMin = mins % 60;
+  return `${hours}h ${remMin}m`;
+}
+
+function computeRunDurationMs(run: AgentRunSummary, nowMs: number): number | null {
+  if (!run.started_at) return null;
+  const start = Date.parse(run.started_at);
+  if (Number.isNaN(start)) return null;
+  const end = run.ended_at ? Date.parse(run.ended_at) : run.running ? nowMs : Number.NaN;
+  if (Number.isNaN(end) || end < start) return null;
+  return end - start;
+}
+
+interface TokenMetrics {
+  input_tokens?: number | null;
+  output_tokens?: number | null;
+  cache_hit_tokens?: number | null;
+  cache_miss_tokens?: number | null;
+}
+
+function formatTokenTitle(metrics: TokenMetrics, t: (key: any) => string): string | undefined {
+  if (metrics.input_tokens == null && metrics.output_tokens == null) return undefined;
+  return [
+    `${t("taskDetail.traceTokenInput")}: ${formatCount(metrics.input_tokens)}`,
+    `${t("taskDetail.traceTokenOutput")}: ${formatCount(metrics.output_tokens)}`,
+    `${t("taskDetail.traceTokenCacheHit")}: ${formatCount(metrics.cache_hit_tokens)}`,
+    `${t("taskDetail.traceTokenCacheMiss")}: ${formatCount(metrics.cache_miss_tokens)}`,
+  ].join("\n");
+}
+
+function formatTotalTokensLabel(metrics: TokenMetrics, unit: string, emptyLabel: string): string {
+  if (metrics.input_tokens == null && metrics.output_tokens == null) return emptyLabel;
+  const total = (metrics.input_tokens ?? 0) + (metrics.output_tokens ?? 0);
+  return `${total.toLocaleString()} ${unit}`;
+}
+
+function formatCount(val: number | null | undefined): string {
+  return val != null ? val.toLocaleString() : "-";
+}
+
+function TokenUsageBadge({
+  metrics,
+  emptyLabel,
+  align = "right",
+}: {
+  metrics: TokenMetrics;
+  emptyLabel?: string;
+  align?: "left" | "right";
+}) {
+  const { t } = useI18n();
+  const hasUsage = metrics.input_tokens != null || metrics.output_tokens != null;
+  if (!hasUsage) {
+    return emptyLabel ? <span className="font-mono-tabular text-[11px] text-[var(--fg-muted)]">{emptyLabel}</span> : null;
   }
-  const inTok = run.input_tokens != null ? run.input_tokens.toLocaleString() : "-";
-  const outTok = run.output_tokens != null ? run.output_tokens.toLocaleString() : "-";
-  return `${inTok} in / ${outTok} out`;
+  const total = (metrics.input_tokens ?? 0) + (metrics.output_tokens ?? 0);
+  const alignClass = align === "left" ? "left-0" : "right-0";
+  return (
+    <span className="relative inline-flex items-center group" tabIndex={0}>
+      <span className="inline-flex items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono-tabular text-[11px] text-[var(--fg-secondary)] cursor-help hover:border-[var(--accent-info)]/60 hover:text-[var(--fg-primary)] transition-colors">
+        <Coins className="h-3 w-3 text-[var(--fg-muted)] shrink-0" aria-hidden="true" />
+        <span>
+          {total.toLocaleString()} {t("taskDetail.traceTokensUnit")}
+        </span>
+      </span>
+      <span
+        role="tooltip"
+        className={`pointer-events-none invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 transition-opacity duration-150 absolute top-full ${alignClass} z-30 mt-1.5 w-56 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5 shadow-lg text-[11px] font-mono-tabular text-[var(--fg-primary)]`}
+      >
+        <span className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1">
+          <span className="text-[var(--fg-secondary)]">{t("taskDetail.traceTokenInput")}</span>
+          <span className="text-right font-semibold">{formatCount(metrics.input_tokens)}</span>
+          <span className="text-[var(--fg-secondary)]">{t("taskDetail.traceTokenOutput")}</span>
+          <span className="text-right font-semibold">{formatCount(metrics.output_tokens)}</span>
+          <span className="text-[var(--fg-secondary)]">{t("taskDetail.traceTokenCacheHit")}</span>
+          <span className="text-right font-semibold">{formatCount(metrics.cache_hit_tokens)}</span>
+          <span className="text-[var(--fg-secondary)]">{t("taskDetail.traceTokenCacheMiss")}</span>
+          <span className="text-right font-semibold">{formatCount(metrics.cache_miss_tokens)}</span>
+        </span>
+      </span>
+    </span>
+  );
 }
 
 export function AgentTracePane({
@@ -106,6 +190,14 @@ export function AgentTracePane({
   useEffect(() => {
     setIsSelectedRunning(Boolean(activeRun?.running));
   }, [activeRun?.running]);
+
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    if (!hasRunningRun && !isSelectedRunning) return;
+    setNowMs(Date.now());
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [hasRunningRun, isSelectedRunning]);
 
   const highlightRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -210,9 +302,18 @@ export function AgentTracePane({
               </span>
             ) : null}
           </div>
-          <span className="font-mono-tabular text-[11px] text-[var(--fg-muted)]">
-            {formatTokens(activeRun, t("taskDetail.traceNoTokens"))}
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            {(() => {
+              const runDur = formatDuration(computeRunDurationMs(activeRun, nowMs));
+              return runDur ? (
+                <span className="inline-flex items-center gap-1 font-mono-tabular text-[11px] text-[var(--fg-secondary)]">
+                  <Clock className="h-3 w-3 text-[var(--fg-muted)]" aria-hidden="true" />
+                  <span>{runDur}</span>
+                </span>
+              ) : null;
+            })()}
+            <TokenUsageBadge metrics={activeRun} emptyLabel={t("taskDetail.traceNoTokens")} />
+          </div>
         </div>
       ) : null}
 
@@ -309,6 +410,16 @@ export function AgentTracePane({
                     <span className="font-mono-tabular text-[11px] text-[var(--fg-muted)]">
                       {formatTimestamp(step.ts)}
                     </span>
+                    {(() => {
+                      const stepDur = formatDuration(step.duration_ms);
+                      return stepDur ? (
+                        <span className="inline-flex items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-sidebar)]/60 px-1.5 py-0.5 font-mono-tabular text-[10px] text-[var(--fg-secondary)]">
+                          <Clock className="h-2.5 w-2.5 text-[var(--fg-muted)]" aria-hidden="true" />
+                          <span>{stepDur}</span>
+                        </span>
+                      ) : null;
+                    })()}
+                    <TokenUsageBadge metrics={step} align="left" />
                   </div>
                   <CopyButton value={step.content} />
                 </div>
@@ -394,8 +505,21 @@ export function AgentTracePane({
                     {run.account_name ? <span className="text-[var(--fg-muted)]">{run.account_name}</span> : null}
                   </div>
                   <div className="flex items-center justify-between gap-2 text-[11px] font-mono-tabular text-[var(--fg-muted)]">
-                    <span>{formatTokens(run, t("taskDetail.traceNoTokens"))}</span>
-                    <span>{run.step_count} steps</span>
+                    <span title={formatTokenTitle(run, t)}>
+                      {formatTotalTokensLabel(run, t("taskDetail.traceTokensUnit"), t("taskDetail.traceNoTokens"))}
+                    </span>
+                    <span className="inline-flex items-center gap-2 shrink-0">
+                      {(() => {
+                        const dur = formatDuration(computeRunDurationMs(run, nowMs));
+                        return dur ? (
+                          <span className="inline-flex items-center gap-0.5 text-[var(--fg-secondary)]">
+                            <Clock className="h-2.5 w-2.5 text-[var(--fg-muted)]" aria-hidden="true" />
+                            <span>{dur}</span>
+                          </span>
+                        ) : null;
+                      })()}
+                      <span>{run.step_count} steps</span>
+                    </span>
                   </div>
                 </button>
               );
