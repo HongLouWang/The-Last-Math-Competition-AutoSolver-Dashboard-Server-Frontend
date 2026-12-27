@@ -64,6 +64,16 @@ describe("Problems & ProblemDetail feature", () => {
     expect(window.location.hash).toBe("#/problems?local_status=submitted&triaged=true");
     await waitFor(() => expect(spy.mock.calls.some(([u]) => String(u).includes("triaged=true"))).toBe(true));
 
+    const triagedPill = screen.getByRole("button", { name: "Triaged" });
+    expect(triagedPill).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(triagedPill);
+    expect(window.location.hash).toBe("#/problems?local_status=submitted");
+    expect(triagedPill).toHaveAttribute("aria-pressed", "false");
+
+    fireEvent.click(triagedPill);
+    expect(window.location.hash).toBe("#/problems?local_status=submitted&triaged=true");
+    expect(triagedPill).toHaveAttribute("aria-pressed", "true");
+
     fireEvent.click(screen.getByRole("button", { name: "Reset filters" }));
     expect(window.location.hash).toBe("#/problems");
   });

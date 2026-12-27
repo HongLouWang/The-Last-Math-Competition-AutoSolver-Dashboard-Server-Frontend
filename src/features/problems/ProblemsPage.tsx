@@ -289,6 +289,20 @@ export function ProblemsPage() {
             </button>
           );
         })}
+        <span aria-hidden="true" className="mx-1 h-4 w-px bg-[var(--border-subtle)]" />
+        <button
+          type="button"
+          aria-pressed={triaged === "true"}
+          onClick={() => setQueryParams({ triaged: triaged === "true" ? null : "true", offset: null })}
+          className={[
+            "h-7 rounded-md border px-2.5 text-[12px] leading-4 font-medium transition-colors cursor-pointer",
+            triaged === "true"
+              ? "border-[var(--accent-info)] bg-[var(--status-info-bg)] text-[var(--status-info-fg)]"
+              : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--fg-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--fg-primary)]",
+          ].join(" ")}
+        >
+          {t("problems.triageTriaged")}
+        </button>
       </div>
 
       {/* Filter controls */}
