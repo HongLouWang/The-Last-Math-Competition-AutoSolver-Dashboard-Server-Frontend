@@ -642,6 +642,7 @@ describe("Stage 3 Task 4: Context search, System health/sessions, Activity audit
       "Pull Requests",
       "Context",
       "Activity",
+      "Statistics",
       "AI & Routing",
       "GitHub",
       "Rework",

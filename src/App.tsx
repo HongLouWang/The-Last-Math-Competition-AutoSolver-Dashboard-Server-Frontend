@@ -16,6 +16,7 @@ import { ProblemsPage } from "./pages/Problems";
 import { PullRequestsPage } from "./pages/PullRequests";
 import { ReworkPage } from "./pages/Rework";
 import { RoutingPage } from "./pages/Routing";
+import { StatsPage } from "./pages/Stats";
 import { SystemPage } from "./pages/System";
 import { TaskDetailPage } from "./pages/TaskDetail";
 import { TasksPage } from "./pages/Tasks";
@@ -33,6 +34,7 @@ function DashboardRouter() {
   else if (pathname === "/prs") page = <PullRequestsPage />;
   else if (pathname === "/context") page = <ContextPage />;
   else if (pathname === "/activity") page = <ActivityPage />;
+  else if (pathname === "/stats") page = <StatsPage />;
   else if (pathname === "/routing") page = <RoutingPage />;
   else if (pathname === "/accounts") page = <AccountsPage />;
   else if (pathname === "/github") page = <GitHubPage />;

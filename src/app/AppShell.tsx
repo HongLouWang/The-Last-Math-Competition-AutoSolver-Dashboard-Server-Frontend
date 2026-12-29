@@ -3,6 +3,7 @@ import * as Tooltip from "@radix-ui/react-tooltip";
 import {
   Activity,
   AlertTriangle,
+  BarChart3,
   BookOpen,
   Cpu,
   GitBranch,
@@ -53,6 +54,7 @@ const MONITOR_NAV: NavItemDef[] = [
   { hash: "#/prs", pathname: "/prs", labelKey: "nav.prs", icon: GitPullRequest },
   { hash: "#/context", pathname: "/context", labelKey: "nav.context", icon: Search },
   { hash: "#/activity", pathname: "/activity", labelKey: "nav.activity", icon: Activity },
+  { hash: "#/stats", pathname: "/stats", labelKey: "nav.stats", icon: BarChart3 },
 ];
 
 const CONTROL_NAV: NavItemDef[] = [
@@ -92,6 +94,7 @@ function getBreadcrumb(pathname: string, t: (k: MessageKey) => string): { sectio
   if (pathname === "/prs") return { section: t("nav.prs") };
   if (pathname === "/context") return { section: t("nav.context") };
   if (pathname === "/activity") return { section: t("nav.activity") };
+  if (pathname === "/stats") return { section: t("nav.stats") };
   if (pathname === "/routing" || pathname === "/accounts") return { section: t("nav.routing") };
   if (pathname === "/github") return { section: t("nav.github") };
   if (pathname === "/rework") return { section: t("nav.rework") };
