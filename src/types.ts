@@ -114,6 +114,9 @@ export interface ProblemListItem {
   submissions: number;
   foreign_open_prs: ForeignOpenPr[];
   last_synced_at: string | null;
+  triaged_at?: string | null;
+  first_proved_at?: string | null;
+  last_activity_at?: string | null;
 }
 
 export interface RejectionSummary {

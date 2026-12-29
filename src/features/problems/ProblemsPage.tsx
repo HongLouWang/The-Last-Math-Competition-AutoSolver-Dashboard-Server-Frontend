@@ -239,12 +239,30 @@ export function ProblemsPage() {
         ),
       },
       {
-        key: "synced",
-        header: t("problems.colSynced"),
+        key: "triaged_at",
+        header: t("problems.colTriagedAt"),
         align: "right",
         className: "font-mono-tabular whitespace-nowrap text-[12px] text-[var(--fg-secondary)]",
         render: (p) => (
-          <span title={p.last_synced_at || undefined}>{formatRelativeTime(p.last_synced_at)}</span>
+          <span title={p.triaged_at || undefined}>{formatRelativeTime(p.triaged_at)}</span>
+        ),
+      },
+      {
+        key: "first_proved_at",
+        header: t("problems.colFirstProvedAt"),
+        align: "right",
+        className: "font-mono-tabular whitespace-nowrap text-[12px] text-[var(--fg-secondary)]",
+        render: (p) => (
+          <span title={p.first_proved_at || undefined}>{formatRelativeTime(p.first_proved_at)}</span>
+        ),
+      },
+      {
+        key: "last_activity_at",
+        header: t("problems.colLastActivityAt"),
+        align: "right",
+        className: "font-mono-tabular whitespace-nowrap text-[12px] text-[var(--fg-secondary)]",
+        render: (p) => (
+          <span title={p.last_activity_at || undefined}>{formatRelativeTime(p.last_activity_at)}</span>
         ),
       },
     ],
@@ -467,7 +485,18 @@ export function ProblemsPage() {
                     <span>
                       {p.submissions} / {p.rework_max_submissions ?? t("common.default")}
                     </span>
-                    <span title={p.last_synced_at || undefined}>{formatRelativeTime(p.last_synced_at)}</span>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2 text-[11px] font-mono-tabular text-[var(--fg-secondary)]">
+                    <span title={p.triaged_at || undefined}>
+                      {t("problems.colTriagedAt")}: {formatRelativeTime(p.triaged_at)}
+                    </span>
+                    <span title={p.first_proved_at || undefined}>
+                      {t("problems.colFirstProvedAt")}: {formatRelativeTime(p.first_proved_at)}
+                    </span>
+                    <span title={p.last_activity_at || undefined}>
+                      {t("problems.colLastActivityAt")}: {formatRelativeTime(p.last_activity_at)}
+                    </span>
                   </div>
                 </div>
               );

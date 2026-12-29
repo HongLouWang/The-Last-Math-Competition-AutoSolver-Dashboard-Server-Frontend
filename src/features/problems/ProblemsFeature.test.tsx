@@ -35,6 +35,9 @@ describe("Problems & ProblemDetail feature", () => {
               submissions: 2,
               foreign_open_prs: [{ number: 184, url: "https://github.com/example/pull/184", author: "euler-lab" }],
               last_synced_at: "2026-12-25T04:00:00Z",
+              triaged_at: "2026-12-25T01:00:00Z",
+              first_proved_at: "2026-12-25T02:00:00Z",
+              last_activity_at: "2026-12-25T03:30:00Z",
             },
           ],
           total: 1,
@@ -55,6 +58,10 @@ describe("Problems & ProblemDetail feature", () => {
 
     await waitFor(() => expect(screen.getAllByText("00000000042").length).toBeGreaterThan(0));
     expect(screen.getAllByText(/1 ext PR/i).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("columnheader", { name: "Synced" })).not.toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Triaged" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "First Proved" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Last Attempt / Submit" })).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Local status"), { target: { value: "submitted" } });
     expect(window.location.hash).toBe("#/problems?local_status=submitted");
