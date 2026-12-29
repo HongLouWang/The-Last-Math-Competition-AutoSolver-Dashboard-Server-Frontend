@@ -2,6 +2,7 @@ import { Eye, EyeOff, Monitor, Moon, Sun } from "lucide-react";
 import { FormEvent, ReactNode, useEffect, useRef, useState } from "react";
 import { ApiError, checkSession, fetchHealthz, login } from "../api/client";
 import { useTheme } from "../app/ThemeContext";
+import { BrandLogo } from "../components/ui/BrandLogo";
 import { Button } from "../components/ui/Button";
 import { Skeleton } from "../components/ui/Skeleton";
 import { useI18n } from "../i18n/I18nContext";
@@ -181,9 +182,7 @@ export function AuthGate({ children }: AuthGateProps) {
         {topControls}
         <div className="w-full max-w-[420px] rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6">
           <div className="flex items-center gap-2.5">
-            <span className="inline-flex h-7 w-7 items-center justify-center rounded border border-[var(--border-strong)] bg-[var(--bg-elevated)] font-mono text-[14px] font-semibold text-[var(--fg-primary)]">
-              Σ
-            </span>
+            <BrandLogo className="h-7 w-7 shrink-0" />
             <h1 className="m-0 text-[16px] leading-6 font-semibold text-[var(--fg-primary)]">
               {t("auth.title")}
             </h1>
@@ -222,9 +221,7 @@ export function AuthGate({ children }: AuthGateProps) {
         <div className="w-full max-w-[420px] rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-sm">
           <div className="p-6">
             <div className="flex items-center gap-2.5">
-              <span className="inline-flex h-7 w-7 items-center justify-center rounded border border-[var(--border-strong)] bg-[var(--bg-elevated)] font-mono text-[14px] font-semibold text-[var(--fg-primary)]">
-                Σ
-              </span>
+              <BrandLogo className="h-7 w-7 shrink-0" />
               <h1 className="m-0 text-[16px] leading-6 font-semibold text-[var(--fg-primary)]">
                 {t("auth.title")}
               </h1>

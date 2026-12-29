@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import { ComponentType, ReactNode, useEffect, useState } from "react";
 import { logout } from "../api/client";
+import { BrandLogo } from "../components/ui/BrandLogo";
 import { Button } from "../components/ui/Button";
 import { MessageKey, useI18n } from "../i18n/I18nContext";
 import type { ThemeMode } from "../types";
@@ -395,9 +396,7 @@ export function AppShell({ pathname, children }: AppShellProps) {
               className="flex items-center gap-2 text-[var(--fg-primary)] no-underline min-w-0"
               title="TLMC AutoSolver"
             >
-              <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded border border-[var(--border-strong)] bg-[var(--bg-elevated)] font-mono text-[14px] font-semibold">
-                Σ
-              </span>
+              <BrandLogo className="h-7 w-7 shrink-0" />
               {!collapsed ? (
                 <span className="truncate text-[13px] font-semibold tracking-tight">TLMC AutoSolver</span>
               ) : null}
@@ -440,9 +439,7 @@ export function AppShell({ pathname, children }: AppShellProps) {
             <Dialog.Content className="fixed inset-y-0 left-0 z-50 flex w-[260px] max-w-[82vw] flex-col border-r border-[var(--border-strong)] bg-[var(--bg-sidebar)] shadow-2xl focus:outline-none md:hidden">
               <div className="flex h-[52px] items-center justify-between border-b border-[var(--border-subtle)] px-3">
                 <Dialog.Title className="m-0 flex items-center gap-2 text-[13px] font-semibold text-[var(--fg-primary)]">
-                  <span className="inline-flex h-7 w-7 items-center justify-center rounded border border-[var(--border-strong)] bg-[var(--bg-elevated)] font-mono text-[14px] font-semibold">
-                    Σ
-                  </span>
+                  <BrandLogo className="h-7 w-7 shrink-0" />
                   <span>TLMC AutoSolver</span>
                 </Dialog.Title>
                 <Dialog.Close
