@@ -70,7 +70,9 @@ export function PullRequestsPage() {
 
   const displayData = data ?? lastData;
   const showSkeleton = initialLoading && !displayData;
-  const busyRefreshing = isRefreshing || (initialLoading && Boolean(displayData));
+  const isPageTransition = initialLoading && Boolean(displayData);
+  const busyRefreshing = isRefreshing || isPageTransition;
+  const displayedOffset = data ? offset : (displayData?.offset ?? offset);
 
   function setStateFilter(nextState: string) {
     setQueryParams({ state: nextState || null, offset: null });
@@ -277,7 +279,7 @@ export function PullRequestsPage() {
         </div>
       </div>
 
-      {error && !displayData ? (
+      {error ? (
         <div
           role="alert"
           className="rounded-lg border border-[var(--status-err-fg)]/35 bg-[var(--status-err-bg)] px-4 py-3 text-[13px] text-[var(--status-err-fg)] flex items-center justify-between gap-3"
@@ -298,7 +300,8 @@ export function PullRequestsPage() {
         </Card>
       ) : displayData ? (
         <Card className="overflow-hidden">
-          <ResponsiveTable
+          <div className={isPageTransition ? "opacity-60 transition-opacity" : "transition-opacity"}>
+            <ResponsiveTable
             rows={displayData.items}
             rowKey={(pr) => pr.id}
             columns={columns}
@@ -374,12 +377,19 @@ export function PullRequestsPage() {
               );
             }}
           />
+          </div>
           <div className="border-t border-[var(--border-subtle)] px-4 pb-3">
             <Pager
-              offset={offset}
+              offset={displayedOffset}
               limit={LIMIT}
               total={displayData.total}
-              onChange={(nextOffset) => setQueryParams({ offset: nextOffset })}
+              disabled={isPageTransition}
+              onChange={(nextOffset) => {
+                setQueryParams({ offset: nextOffset });
+                if (typeof window !== "undefined" && typeof window.scrollTo === "function" && !navigator.userAgent.includes("jsdom")) {
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }
+              }}
             />
           </div>
         </Card>

@@ -85,6 +85,66 @@ describe("Problems & ProblemDetail feature", () => {
     expect(window.location.hash).toBe("#/problems");
   });
 
+  it("paginates on a single Next/Prev click and surfaces errors during page transitions", async () => {
+    setToken("t1");
+    window.location.hash = "#/problems";
+    const mkProblem = (id: string) => ({
+      id,
+      local_status: "available",
+      upstream_status: "open",
+      first_solver: null,
+      triage_score: 0.7,
+      triage_notes: { est_difficulty: "medium" },
+      unprovable_category: null,
+      rework_max_submissions: null,
+      submissions: 0,
+      foreign_open_prs: [],
+      last_synced_at: null,
+      triaged_at: null,
+      first_proved_at: null,
+      last_activity_at: null,
+    });
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("offset=50")) {
+        return new Response(
+          JSON.stringify({ items: [mkProblem("00000000129")], total: 120, limit: 50, offset: 50 }),
+          { status: 200 }
+        );
+      }
+      if (url.includes("offset=100")) {
+        return new Response(
+          JSON.stringify({ error: "timeout", detail: "problems page timeout" }),
+          { status: 504 }
+        );
+      }
+      return new Response(
+        JSON.stringify({ items: [mkProblem("00000000357")], total: 120, limit: 50, offset: 0 }),
+        { status: 200 }
+      );
+    });
+
+    render(
+      <I18nProvider>
+        <ToastProvider>
+          <ProblemsPage />
+        </ToastProvider>
+      </I18nProvider>
+    );
+
+    await waitFor(() => expect(screen.getAllByText("00000000357").length).toBeGreaterThan(0));
+    expect(screen.getByText("Showing 1–50 of 120")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Next/i }));
+    await waitFor(() => expect(screen.getAllByText("00000000129").length).toBeGreaterThan(0));
+    expect(window.location.hash).toBe("#/problems?offset=50");
+    expect(screen.getByText("Showing 51–100 of 120")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Next/i }));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("problems page timeout"));
+  });
+
   it("renders KaTeX statement, previously omitted Tasks tab, structured Triage card, Foreign Open PR alert, and Radix Reset dialog", async () => {
     setToken("t1");
     window.location.hash = "#/problems/00000000042";

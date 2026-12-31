@@ -6,13 +6,15 @@ export interface PagerProps {
   offset: number;
   limit: number;
   total: number;
+  disabled?: boolean;
   onChange: (nextOffset: number) => void;
 }
 
-export function Pager({ offset, limit, total, onChange }: PagerProps) {
+export function Pager({ offset, limit, total, disabled = false, onChange }: PagerProps) {
   const { locale, t } = useI18n();
-  const from = total === 0 ? 0 : offset + 1;
-  const to = Math.min(total, offset + limit);
+  const isOutOfRange = total > 0 && offset >= total;
+  const from = total === 0 || isOutOfRange ? 0 : offset + 1;
+  const to = isOutOfRange ? 0 : Math.min(total, offset + limit);
   const prevLabel = locale === "en" ? "Prev" : t("pager.previous");
   const nextLabel = locale === "en" ? "Next" : t("pager.next");
 
@@ -25,7 +27,7 @@ export function Pager({ offset, limit, total, onChange }: PagerProps) {
         <Button
           variant="secondary"
           size="sm"
-          disabled={offset <= 0}
+          disabled={disabled || offset <= 0}
           onClick={() => onChange(Math.max(0, offset - limit))}
         >
           <ChevronLeft className="h-3.5 w-3.5" />
@@ -34,7 +36,7 @@ export function Pager({ offset, limit, total, onChange }: PagerProps) {
         <Button
           variant="secondary"
           size="sm"
-          disabled={offset + limit >= total}
+          disabled={disabled || offset + limit >= total}
           onClick={() => onChange(offset + limit)}
         >
           {nextLabel}

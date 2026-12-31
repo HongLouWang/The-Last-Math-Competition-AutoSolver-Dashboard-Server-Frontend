@@ -153,6 +153,93 @@ describe("TasksPage", () => {
       expect(spy.mock.calls.some(([u]) => String(u).includes("state=READY_TO_SUBMIT"))).toBe(true)
     );
   });
+
+  it("paginates on a single Next/Prev click, disables pager while loading, and surfaces page-fetch errors", async () => {
+    setToken("t1");
+    window.location.hash = "#/tasks";
+    let resolvePage2!: (resp: Response) => void;
+    const page2Promise = new Promise<Response>((resolve) => {
+      resolvePage2 = resolve;
+    });
+
+    const pageItem = (id: string, problemId: string) => ({
+      id,
+      problem_id: problemId,
+      state: "UNPROVABLE",
+      outcome: "unprovable",
+      round: 1,
+      last_prover_provider_id: "agy",
+      last_prover_model: "gemini-4-carbon-medium",
+      submit_approved: false,
+      rework_of_submission_id: null,
+      pause_reason: null,
+      crash_count: 0,
+      alive: false,
+      created_at: "2026-12-30T03:00:00Z",
+      finished_at: "2026-12-30T03:10:00Z",
+    });
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("offset=50")) return page2Promise;
+      if (url.includes("offset=100")) {
+        return new Response(
+          JSON.stringify({ error: "timeout", detail: "control channel timeout" }),
+          { status: 504 }
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          items: [pageItem("11111111-0000-0000-0000-000000000001", "00000000101")],
+          total: 109,
+          limit: 50,
+          offset: 0,
+        }),
+        { status: 200 }
+      );
+    });
+
+    render(
+      <I18nProvider>
+        <ToastProvider>
+          <TasksPage />
+        </ToastProvider>
+      </I18nProvider>
+    );
+
+    await waitFor(() => expect(screen.getAllByText("11111111").length).toBeGreaterThan(0));
+    expect(screen.getByText("Showing 1–50 of 109")).toBeInTheDocument();
+
+    // First Next click requests offset=50 and disables Next until resolved
+    const nextBtn = screen.getByRole("button", { name: /Next/i });
+    fireEvent.click(nextBtn);
+    expect(window.location.hash).toBe("#/tasks?offset=50");
+    expect(nextBtn).toBeDisabled();
+    // Pager stays aligned with currently displayed page 1 until page 2 arrives
+    expect(screen.getByText("Showing 1–50 of 109")).toBeInTheDocument();
+
+    act(() => {
+      resolvePage2(
+        new Response(
+          JSON.stringify({
+            items: [pageItem("22222222-0000-0000-0000-000000000002", "00000000055")],
+            total: 109,
+            limit: 50,
+            offset: 50,
+          }),
+          { status: 200 }
+        )
+      );
+    });
+
+    await waitFor(() => expect(screen.getAllByText("22222222").length).toBeGreaterThan(0));
+    expect(screen.getByText("Showing 51–100 of 109")).toBeInTheDocument();
+
+    // Failing page 3 fetch must surface error alert instead of hiding behind lastData
+    fireEvent.click(screen.getByRole("button", { name: /Next/i }));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("control channel timeout"));
+    expect(screen.getByText("Showing 51–100 of 109")).toBeInTheDocument();
+  });
 });
 
 describe("TaskDetailPage round pipeline inspector", () => {
