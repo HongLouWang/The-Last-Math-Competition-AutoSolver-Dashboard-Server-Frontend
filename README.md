@@ -1,6 +1,6 @@
 # TLMC AutoSolver Dashboard Frontend
 
-[中文版](./README.zh-CN.md)
+[中文版](./README.zh-CN.md) | [Architecture Wiki](https://honglouwang.github.io/The-Last-Math-Competition-AutoSolver/dashboard-frontend/) ([GitHub Markdown](https://github.com/HongLouWang/The-Last-Math-Competition-AutoSolver/blob/main/docs/wiki/dashboard-frontend/index.md)) | [Full-Stack Wiki](https://honglouwang.github.io/The-Last-Math-Competition-AutoSolver/fullstack/)
 
 React + TypeScript + Vite web frontend for **[TLMC AutoSolver](https://github.com/HongLouWang/The-Last-Math-Competition-AutoSolver)**, an unofficial pipeline for [The Last Math Competition](https://github.com/RSI-Labs/The-Last-Math-Competition).
 

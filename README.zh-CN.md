@@ -1,6 +1,6 @@
 # TLMC AutoSolver Dashboard Frontend
 
-[English](./README.md)
+[English](./README.md) | [架构百科 Wiki](https://honglouwang.github.io/The-Last-Math-Competition-AutoSolver/zh/dashboard-frontend/)（[仓库 Markdown 版](https://github.com/HongLouWang/The-Last-Math-Competition-AutoSolver/blob/main/docs/wiki/zh/dashboard-frontend/index.md)） | [全栈统一架构 Wiki](https://honglouwang.github.io/The-Last-Math-Competition-AutoSolver/zh/fullstack/)
 
 面向非官方项目 **[TLMC AutoSolver](https://github.com/HongLouWang/The-Last-Math-Competition-AutoSolver)**（[The Last Math Competition](https://github.com/RSI-Labs/The-Last-Math-Competition)）的 React + TypeScript + Vite Web 控制台前端。
 
